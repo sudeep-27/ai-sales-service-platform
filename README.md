@@ -2,7 +2,40 @@
 
 Business management SaaS for a company selling and installing solar systems, CCTV and water purifiers — from product discovery and explainable recommendations through quotations, orders, installation, warranty, maintenance and service.
 
-**Status:** architecture phase — see [`docs/PROGRESS.md`](docs/PROGRESS.md).
+**Status:** Phase 0 (engineering foundation) — see [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
+## Quick start
+
+Prerequisites: Git, Docker, Python 3.13 + [uv](https://docs.astral.sh/uv/), Node 22 + pnpm 10.
+
+```bash
+docker compose up -d db                        # PostgreSQL 16 (voltline + voltline_test)
+
+cd apps/api
+cp .env.example .env
+uv sync                                        # first run creates uv.lock — commit it
+uv run alembic upgrade head
+uv run uvicorn app.main:create_app --factory --reload   # http://localhost:8000/api/v1/docs
+
+cd ../web                                      # in a second terminal
+cp .env.example .env.local
+pnpm install                                   # first run creates pnpm-lock.yaml — commit it
+pnpm dev                                       # http://localhost:3000
+```
+
+The home page shows a live **System status** card that calls the API through the Next.js `/api/v1` rewrite and reports database and migration state.
+
+Run everything CI runs: `make check` (lint, format, types, tests, build).
+
+## Repository layout
+
+```
+apps/api      FastAPI modular monolith (Python 3.13, SQLAlchemy async, Alembic)
+apps/web      Next.js App Router (TypeScript, Tailwind v4, shadcn/ui)
+docs/         Product, architecture and engineering documentation
+infra/        Local infrastructure helpers
+.github/      CI workflows and Dependabot
+```
 
 | Doc | Purpose |
 |---|---|

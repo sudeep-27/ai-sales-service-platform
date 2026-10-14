@@ -1,0 +1,122 @@
+[project]
+name = "voltline-api"
+version = "0.1.0"
+description = "Backend API for the AI-Powered Sales, Product Recommendation and Service Management System"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.32,<1.0",
+    "pydantic>=2.9,<3.0",
+    "pydantic-settings>=2.7,<3.0",
+    "sqlalchemy[asyncio]>=2.0.36,<2.1",
+    "asyncpg>=0.30,<1.0",
+    "alembic>=1.14,<2.0",
+    "structlog>=24.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=1.0",
+    "pytest-cov>=6.0",
+    "httpx>=0.28",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "import-linter>=2.1",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",   # pycodestyle, pyflakes
+    "I",             # isort
+    "B",             # bugbear
+    "UP",            # pyupgrade
+    "S",             # bandit (security)
+    "ASYNC",         # async pitfalls
+    "DTZ",           # timezone-aware datetimes
+    "RUF",
+    "SIM",
+    "PT",            # pytest style
+    "N",             # naming
+    "BLE",           # no blind `except Exception` without handling
+]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is the point of tests
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app", "tests"]
+warn_unreachable = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "db: test requires a PostgreSQL database",
+]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 80
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+# ---------------------------------------------------------------- import-linter
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "core is the foundation and must not depend on feature modules"
+type = "forbidden"
+source_modules = ["app.core"]
+forbidden_modules = [
+    "app.api",
+    "app.health",
+    "app.tenancy",
+    "app.identity",
+    "app.catalog",
+    "app.inventory",
+    "app.crm",
+    "app.sales",
+    "app.fieldservice",
+    "app.support",
+    "app.engagement",
+    "app.reporting",
+    "app.audit",
+    "app.ai",
+    "app.jobs",
+]
+
+[[tool.importlinter.contracts]]
+name = "AI modules do not depend on HTTP routing"
+type = "forbidden"
+source_modules = ["app.ai"]
+forbidden_modules = ["app.api", "app.health"]

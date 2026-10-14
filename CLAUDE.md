@@ -6,28 +6,26 @@ AI-Powered Sales, Product Recommendation and Service Management System. Monorepo
 
 ## Commands
 ```bash
+# shortcuts: make db | make setup | make migrate | make api | make web | make check
+
 # infra
-docker compose up -d db minio
+docker compose up -d db            # Postgres 16 with voltline + voltline_test databases
 
-# backend (apps/api) — uses uv
-uv sync
+# backend (apps/api) — Python 3.13, uv
+uv sync                            # install (dev deps included) — uv.lock is committed
+cp .env.example .env
 uv run alembic upgrade head
-uv run python -m app.scripts.seed
-uv run uvicorn app.main:app --reload
-uv run pytest                      # all tests (needs db)
-uv run pytest -m "not slow"        # quick
-uv run ruff check . && uv run ruff format --check . && uv run mypy app
-uv run lint-imports                 # module boundary check
-uv run alembic revision --autogenerate -m "<msg>"   # then REVIEW the file
+uv run uvicorn app.main:create_app --factory --reload     # http://localhost:8000/api/v1/docs
+uv run pytest --cov                # needs Postgres (TEST_DATABASE_URL)
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports
+uv run alembic revision --autogenerate -m "<msg>"   # then REVIEW the generated file
 
-# frontend (apps/web) — uses pnpm
-pnpm install
-pnpm dev
-pnpm lint && pnpm typecheck && pnpm test
-pnpm gen:api                        # regenerate types from backend OpenAPI
-pnpm exec playwright test
+# frontend (apps/web) — Node 22, pnpm
+pnpm install                       # pnpm-lock.yaml is committed
+cp .env.example .env.local
+pnpm dev                           # http://localhost:3000
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build
 ```
-(Commands are the target setup; adjust here if tooling changes.)
 
 ## Architecture rules (non-negotiable)
 1. Backend layering: `router → service → repository → models`. Business rules live in services/domain functions, never in routers or repositories.
@@ -44,12 +42,14 @@ pnpm exec playwright test
 12. Status fields use `TEXT + CHECK` mirrored by Python `StrEnum`; state transitions only via explicit service methods.
 
 ## Conventions
-- Python 3.12+, type hints everywhere, mypy strict on `app/`, ruff for lint/format.
+- Python 3.13, type hints everywhere, mypy strict on `app/`, ruff for lint/format.
 - Pydantic v2 schemas: `XCreate`, `XUpdate`, `XRead`; `model_config = ConfigDict(extra="forbid")` on inputs.
 - SQLAlchemy 2.x typed `Mapped[]` models; relationships `lazy="raise"`; explicit `selectinload`.
 - Errors: raise domain exceptions (`app/core/errors.py`) with stable `code`; handler converts to RFC 9457 Problem Details.
 - API paths `/api/v1/...`, plural nouns, explicit action endpoints for transitions.
-- TypeScript strict; no `any`; server data via generated types; forms with react-hook-form + zod; data fetching with TanStack Query on the client.
+- Backend app is created by `create_app()` (no import-time app object); routers live in each module and are included in `app/api/v1/router.py`; new models must be imported in `app/models_registry.py` for Alembic.
+- Frontend: pages in `src/app`, UI primitives in `src/components/ui`, domain display components in `src/components/domain`, feature UI in `src/features/<module>`, all HTTP calls through `src/lib/api` (`apiRequest` throws `ApiError`). Components never call `fetch` directly.
+- TypeScript strict; no `any`; server data via generated types (hand-written in `src/lib/api/types.ts` until the generator lands); forms with react-hook-form + zod; data fetching with TanStack Query on the client.
 - UI from `components/ui` (shadcn) and `components/domain`; follow `docs/DESIGN_SYSTEM.md` (status colours via `StatusBadge` only; money via `MoneyText`).
 - Conventional Commits (`feat(sales): ...`). Small PRs per feature.
 

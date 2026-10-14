@@ -1,9 +1,33 @@
+# Environment & secrets
 .env
 .env.*
 !.env.example
-node_modules/
-.next/
+*.pem
+
+# Python
 __pycache__/
+*.py[cod]
 .venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
 coverage/
+playwright-report/
+test-results/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -55,6 +55,22 @@ Format: Context → Decision → Consequences. Status: Proposed / Accepted / Sup
 ## ADR-013 Async SQLAlchemy — Accepted
 **Decision:** async engine (asyncpg) to match FastAPI async endpoints and SSE streaming; Alembic uses a sync driver for migrations.
 **Trade-off:** slightly more complex session handling and lazy-loading pitfalls (mitigated: `lazy="raise"` on relationships, explicit `selectinload`).
+**Amended by ADR-014:** Alembic also uses asyncpg (not a separate sync driver).
+
+## ADR-014 Alembic runs on the async driver — Accepted (Phase 0)
+**Context:** ADR-013 assumed a sync driver (psycopg) for migrations, which means a second PostgreSQL driver to install, configure and keep URL-compatible.
+**Decision:** Alembic's `env.py` uses `create_async_engine` + `run_sync` with asyncpg. Provider URLs (`postgres://…?sslmode=require`) are normalised to `postgresql+asyncpg://…?ssl=require` in settings.
+**Consequences:** One driver, one URL format. Tests run Alembic in a subprocess because its env calls `asyncio.run`.
+
+## ADR-015 Unexpected exceptions handled in request middleware — Accepted (Phase 0)
+**Context:** Starlette sends handlers for `Exception` to its outermost middleware, outside our request-id middleware, so 500 responses would lose the request id header.
+**Decision:** `RequestContextMiddleware` (pure ASGI) catches unexpected exceptions, logs the traceback and returns a Problem Details 500. Expected errors (`AppError`, validation, HTTP) use FastAPI exception handlers.
+
+## ADR-016 Readiness returns a structured body, not Problem Details, on 503 — Accepted (Phase 0)
+**Decision:** `/health/ready` returns `ReadinessResponse` with per-check results for both 200 and 503, so monitors and the status card can show which dependency failed. All other errors use Problem Details. Render's deploy health check uses `/health/live` so a database blip does not restart the service.
+
+## ADR-017 Frontend app in apps/web without a pnpm workspace (for now) — Accepted (Phase 0)
+**Decision:** `apps/web` is a standalone pnpm project (own lockfile), which keeps Vercel's "root directory = apps/web" setup trivial. A workspace is introduced when `packages/api-client` is generated (Phase 1). Until then API types are hand-written in `src/lib/api/types.ts`.
 
 ---
 
