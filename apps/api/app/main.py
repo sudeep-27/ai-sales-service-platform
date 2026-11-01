@@ -18,6 +18,9 @@ from app.core.db import Database
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from app.core.rate_limit import RateLimiter
+from app.identity.passwords import PasswordService
+from app.support.triage import build_triager
 
 logger = structlog.get_logger(__name__)
 
@@ -44,6 +47,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     # Engine creation is lazy (no connection is opened until first use).
     app.state.db = Database(settings)
+    app.state.passwords = PasswordService(settings)
+    app.state.rate_limiter = RateLimiter()
+    # Ticket triage: the AI provider if configured, otherwise rule-based only.
+    app.state.triager = build_triager(settings)
 
     # Middleware order: the last added runs first (outermost).
     app.add_middleware(

@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from enum import StrEnum
 from functools import lru_cache
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -81,6 +81,42 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_json: bool = False
 
+    # --- tenancy (single organisation in the MVP; see ADR-004)
+    default_organization_slug: str = "voltline"
+
+    # --- sessions (server-side, opaque token in an httpOnly cookie; see ADR-020)
+    session_cookie_name: str = "vl_session"
+    session_cookie_secure: bool | None = Field(
+        default=None,
+        description="Defaults to True in production, False elsewhere (http://localhost).",
+    )
+    session_absolute_ttl_hours: int = Field(default=14 * 24, ge=1)
+    session_idle_ttl_hours: int = Field(default=72, ge=1)
+
+    # --- passwords (argon2id; parameters are tunable so tests can run fast)
+    argon2_time_cost: int = Field(default=3, ge=1)
+    argon2_memory_cost_kib: int = Field(default=65536, ge=8)
+    argon2_parallelism: int = Field(default=1, ge=1)
+    password_reset_ttl_minutes: int = Field(default=30, ge=5, le=24 * 60)
+
+    # --- rate limiting (in-process; see SECURITY.md residual risks)
+    rate_limit_enabled: bool = True
+    login_attempts_per_window: int = Field(default=5, ge=1)
+    login_window_seconds: int = Field(default=900, ge=1)
+
+    frontend_base_url: str = "http://localhost:3000"
+
+    # --- AI (optional; without a provider, AI features use their rule-based fallbacks)
+    llm_provider: Literal["none", "anthropic"] = "none"
+    anthropic_api_key: SecretStr | None = None
+    llm_model: str = Field(
+        default="claude-haiku-5-5",
+        description="Must support forcing a tool call (Haiku does; see ADR-033).",
+    )
+    llm_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    #: Tokens per organisation per calendar month across AI features; beyond it, fallbacks.
+    llm_monthly_token_budget: int = Field(default=200_000, ge=0)
+
     @field_validator("database_url", "database_url_migrations", mode="after")
     @classmethod
     def _normalize_db_url(cls, value: str | None) -> str | None:
@@ -111,11 +147,36 @@ class Settings(BaseSettings):
                 raise ValueError("Production CORS origins must be explicit https:// origins")
             if self.db_echo:
                 raise ValueError("DB_ECHO must be disabled in production (it logs query data)")
+            if self.session_cookie_secure is False:
+                raise ValueError("SESSION_COOKIE_SECURE cannot be disabled in production")
+            if self.argon2_memory_cost_kib < 19456 or self.argon2_time_cost < 2:
+                raise ValueError(
+                    "Argon2 parameters are below the OWASP minimum (19 MiB, t=2) for production"
+                )
+            if not self.rate_limit_enabled:
+                raise ValueError("Rate limiting cannot be disabled in production")
+        if self.llm_provider == "anthropic" and not self.has_llm_key:
+            raise ValueError("LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY")
         return self
 
     @property
     def is_production(self) -> bool:
         return self.app_env is Environment.PRODUCTION
+
+    @property
+    def cookie_secure(self) -> bool:
+        if self.session_cookie_secure is None:
+            return self.is_production
+        return self.session_cookie_secure
+
+    @property
+    def allowed_origins(self) -> set[str]:
+        """Origins allowed to make state-changing requests (CSRF origin check)."""
+        return {o.rstrip("/") for o in [*self.cors_allowed_origins, self.frontend_base_url]}
+
+    @property
+    def has_llm_key(self) -> bool:
+        return bool(self.anthropic_api_key and self.anthropic_api_key.get_secret_value().strip())
 
     @property
     def migrations_url(self) -> str:

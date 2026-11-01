@@ -38,10 +38,7 @@ class RequestContextMiddleware:
             return
 
         incoming = _header(scope, REQUEST_ID_HEADER)
-        if incoming and _SAFE_REQUEST_ID.match(incoming):
-            request_id = incoming
-        else:
-            request_id = uuid.uuid4().hex
+        request_id = incoming if incoming and _SAFE_REQUEST_ID.match(incoming) else uuid.uuid4().hex
         set_request_id(request_id)
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
@@ -60,7 +57,7 @@ class RequestContextMiddleware:
 
         try:
             await self.app(scope, receive, send_wrapper)
-        except Exception:  # noqa: BLE001 - last-resort handler: logs traceback, then 500
+        except Exception:
             logger.exception(
                 "unhandled_exception", method=scope.get("method"), path=scope.get("path")
             )

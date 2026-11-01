@@ -43,7 +43,9 @@ def _do_run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
-        compare_server_default=True,
+        # Server defaults live in the hand-written SQL migrations and are reviewed there;
+        # comparing them textually produces false positives (e.g. '{}'::jsonb formatting).
+        compare_server_default=False,
     )
     with context.begin_transaction():
         context.run_migrations()

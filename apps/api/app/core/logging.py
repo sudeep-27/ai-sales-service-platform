@@ -44,7 +44,9 @@ def configure_logging(settings: Settings) -> None:
     renderer: Processor = (
         structlog.processors.JSONRenderer()
         if settings.log_json
-        else structlog.dev.ConsoleRenderer()
+        # Plain tracebacks: the default (rich, when installed) prints every local variable,
+        # which can leak request data into logs and takes minutes on deep async stacks.
+        else structlog.dev.ConsoleRenderer(exception_formatter=structlog.dev.plain_traceback)
     )
 
     structlog.configure(

@@ -1,5 +1,8 @@
-import { Sun, Cctv, Droplets } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Cctv, Droplets, Sun } from "lucide-react";
 
+import { BrandLink } from "@/components/app/brand";
+import { Button } from "@/components/ui/button";
 import { SystemStatusCard } from "@/features/system-status/system-status-card";
 
 // Rendered per request so the status card reflects the live backend.
@@ -15,10 +18,11 @@ export default function HomePage() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b bg-card">
-        <div className="mx-auto flex h-14 max-w-6xl items-center px-4 sm:px-6">
-          <span className="text-base font-semibold tracking-tight">
-            Volt<span className="text-primary">line</span>
-          </span>
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <BrandLink />
+          <Button asChild size="sm" variant="outline">
+            <Link href="/app">Open the app</Link>
+          </Button>
         </div>
       </header>
 
@@ -30,8 +34,19 @@ export default function HomePage() {
           </h1>
           <p className="text-muted-foreground">
             Explainable product recommendations, quotations, installations and after-sales service
-            in one place. This deployment is in its foundation phase.
+            in one place. Answer a few questions and see which products fit, and why.
           </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button asChild>
+              <Link href="/app/recommend">
+                Find the right system
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/app">Open the app</Link>
+            </Button>
+          </div>
         </section>
 
         <section aria-labelledby="categories-heading" className="mt-10">

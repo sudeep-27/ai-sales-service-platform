@@ -13,6 +13,9 @@ dependencies = [
     "asyncpg>=0.30,<1.0",
     "alembic>=1.14,<2.0",
     "structlog>=24.4",
+    "argon2-cffi>=23.1",
+    # outbound calls to the optional LLM provider (app/ai/llm)
+    "httpx>=0.28",
 ]
 
 [dependency-groups]
@@ -20,10 +23,10 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=1.0",
     "pytest-cov>=6.0",
-    "httpx>=0.28",
     "ruff>=0.8",
     "mypy>=1.13",
     "import-linter>=2.1",
+    "python-dotenv>=1.0",
 ]
 
 # ---------------------------------------------------------------- ruff
@@ -50,7 +53,11 @@ select = [
 ignore = []
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # assert is the point of tests
+"tests/**" = ["S101", "S105", "S106", "S608"]  # asserts, fixed test credentials, test-only SQL
+
+[tool.ruff.lint.isort]
+# The local alembic/ folder holds migrations; the import refers to the installed package.
+known-third-party = ["alembic"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]
@@ -75,6 +82,8 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 addopts = "-ra --strict-markers --strict-config"
+# A test stuck this long prints where it is waiting instead of hanging silently.
+faulthandler_timeout = 300
 markers = [
     "db: test requires a PostgreSQL database",
 ]

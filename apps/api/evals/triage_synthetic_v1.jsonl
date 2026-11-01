@@ -1,0 +1,72 @@
+{"id": "T001", "product": "solar", "subject": "Inverter not starting", "description": "Since yesterday the inverter screen is blank and the system is not producing anything.", "category": "not_working"}
+{"id": "T002", "product": "solar", "subject": "System stopped", "description": "Our solar system stopped working after the power cut on Sunday. App shows zero.", "category": "not_working"}
+{"id": "T003", "product": "solar", "subject": "Error E02 on inverter", "description": "Inverter display shows error E02 and the green light is off.", "category": "not_working"}
+{"id": "T004", "product": "cctv", "subject": "Cameras offline", "description": "All four cameras show offline in the mobile app since this morning.", "category": "not_working"}
+{"id": "T005", "product": "cctv", "subject": "No video on camera 2", "description": "Camera 2 gives no video signal on the recorder, others are fine.", "category": "not_working"}
+{"id": "T006", "product": "purifier", "subject": "Purifier not turning on", "description": "The purifier does not switch on at all, no lights.", "category": "not_working"}
+{"id": "T007", "product": "purifier", "subject": "No water coming", "description": "No water is coming from the purifier tap even though the tank is full.", "category": "not_working"}
+{"id": "T008", "product": "cctv", "subject": "DVR keeps restarting", "description": "The recorder keeps restarting every few minutes and we lose recordings.", "category": "not_working"}
+{"id": "T009", "product": "solar", "subject": "Burning smell from DB box", "description": "There is a burning smell near the DC distribution box on the terrace.", "category": "safety"}
+{"id": "T010", "product": "solar", "subject": "Sparks at inverter", "description": "We saw sparks at the inverter terminals when the grid came back.", "category": "safety"}
+{"id": "T011", "product": "purifier", "subject": "Getting current from tap", "description": "My wife got a mild shock touching the purifier tap.", "category": "safety"}
+{"id": "T012", "product": "cctv", "subject": "Smoke from recorder", "description": "Thin smoke came out of the DVR and it switched off.", "category": "safety"}
+{"id": "T013", "product": "solar", "subject": "Cable melted", "description": "The cable going into the battery looks melted and black.", "category": "safety"}
+{"id": "T014", "product": "solar", "subject": "Water inside inverter box", "description": "Rain water entered and is near the inverter wiring, it is buzzing.", "category": "safety"}
+{"id": "T015", "product": "purifier", "subject": "Plug getting very hot", "description": "The purifier plug became very hot and the socket is black, smells burnt.", "category": "safety"}
+{"id": "T016", "product": "solar", "subject": "Exposed wires on roof", "description": "Monkeys pulled the conduit and there are bare wires on the roof.", "category": "safety"}
+{"id": "T017", "product": "purifier", "subject": "Water leaking from purifier", "description": "Water keeps leaking from the bottom of the purifier onto the kitchen floor.", "category": "leak"}
+{"id": "T018", "product": "purifier", "subject": "Drip from pipe joint", "description": "There is a slow drip from the inlet pipe joint behind the unit.", "category": "leak"}
+{"id": "T019", "product": "purifier", "subject": "Tank overflowing", "description": "The storage tank overflows and water comes out of the side.", "category": "leak"}
+{"id": "T020", "product": "solar", "subject": "Roof leaking after installation", "description": "Since the panels were fixed, water seeps through the ceiling near the mounting bolts when it rains.", "category": "leak"}
+{"id": "T021", "product": "purifier", "subject": "Reject water pipe leaking", "description": "The waste water pipe is leaking under the sink.", "category": "leak"}
+{"id": "T022", "product": "purifier", "subject": "Wet floor every morning", "description": "Every morning there is a small puddle under the purifier.", "category": "leak"}
+{"id": "T023", "product": "solar", "subject": "Battery leaking liquid", "description": "Some liquid is leaking from the side of the battery.", "category": "leak"}
+{"id": "T024", "product": "purifier", "subject": "Leak near filter housing", "description": "Water comes out around the first filter housing when it runs.", "category": "leak"}
+{"id": "T025", "product": "solar", "subject": "Generation dropped", "description": "Units generated have dropped to half compared to last month.", "category": "performance"}
+{"id": "T026", "product": "solar", "subject": "Low output on sunny days", "description": "Even on sunny days the output stays below 2 kW for a 3 kW system.", "category": "performance"}
+{"id": "T027", "product": "solar", "subject": "Backup is very short", "description": "The battery backup lasts only one hour now, it used to be four hours.", "category": "performance"}
+{"id": "T028", "product": "cctv", "subject": "Blurry night picture", "description": "At night camera 1 picture is blurry and we cannot see faces.", "category": "performance"}
+{"id": "T029", "product": "purifier", "subject": "Water tastes salty", "description": "Purified water has started tasting salty again.", "category": "performance"}
+{"id": "T030", "product": "purifier", "subject": "Very slow flow", "description": "Water comes out very slowly, takes ten minutes to fill a bottle.", "category": "performance"}
+{"id": "T031", "product": "cctv", "subject": "Recording only two days", "description": "The recorder keeps only two days of footage, we were told fifteen.", "category": "performance"}
+{"id": "T032", "product": "solar", "subject": "Net meter shows less", "description": "The net meter export is much less than the app shows.", "category": "performance"}
+{"id": "T033", "product": "solar", "subject": "Inverter humming loudly", "description": "The inverter makes a loud humming sound all night.", "category": "noise"}
+{"id": "T034", "product": "purifier", "subject": "Purifier noisy", "description": "The purifier makes a rattling noise when the pump runs.", "category": "noise"}
+{"id": "T035", "product": "cctv", "subject": "Beeping recorder", "description": "The DVR beeps continuously every few seconds.", "category": "noise"}
+{"id": "T036", "product": "solar", "subject": "Clicking sound", "description": "There is a clicking sound from the inverter every minute.", "category": "noise"}
+{"id": "T037", "product": "purifier", "subject": "Pump vibrating", "description": "The pump vibrates a lot and the whole cabinet shakes.", "category": "noise"}
+{"id": "T038", "product": "solar", "subject": "Buzzing panels", "description": "A buzzing comes from the roof junction box in the afternoon.", "category": "noise"}
+{"id": "T039", "product": "purifier", "subject": "Loud sound when filling", "description": "Loud sound from the purifier while the tank fills.", "category": "noise"}
+{"id": "T040", "product": "cctv", "subject": "Fan noise in DVR", "description": "The recorder fan is very noisy.", "category": "noise"}
+{"id": "T041", "product": "solar", "subject": "Panel cracked", "description": "One panel glass is cracked after the hailstorm.", "category": "damage"}
+{"id": "T042", "product": "cctv", "subject": "Camera broken", "description": "The front gate camera was hit by a lorry and is broken.", "category": "damage"}
+{"id": "T043", "product": "solar", "subject": "Structure bent", "description": "Strong wind bent the mounting structure on the left side.", "category": "damage"}
+{"id": "T044", "product": "purifier", "subject": "Front cover damaged", "description": "The front cover of the purifier got damaged while moving house.", "category": "damage"}
+{"id": "T045", "product": "cctv", "subject": "Camera fell down", "description": "The garden camera fell off the wall after the storm.", "category": "damage"}
+{"id": "T046", "product": "solar", "subject": "Monkeys damaged panel", "description": "Monkeys jumped on a panel and the glass is shattered.", "category": "damage"}
+{"id": "T047", "product": "purifier", "subject": "Tap broken", "description": "The purifier tap broke and will not close.", "category": "damage"}
+{"id": "T048", "product": "cctv", "subject": "Lens scratched", "description": "The lens of camera 3 is scratched and dented.", "category": "damage"}
+{"id": "T049", "product": "solar", "subject": "Panels loose", "description": "Two panels are loose on the structure and move in the wind.", "category": "installation_issue"}
+{"id": "T050", "product": "cctv", "subject": "Camera angle wrong", "description": "The parking camera was installed at a wrong angle and shows only the wall.", "category": "installation_issue"}
+{"id": "T051", "product": "solar", "subject": "Cables hanging", "description": "The installer left cables hanging along the wall.", "category": "installation_issue"}
+{"id": "T052", "product": "purifier", "subject": "Not fixed properly", "description": "The purifier was not fixed properly on the wall and is tilting.", "category": "installation_issue"}
+{"id": "T053", "product": "cctv", "subject": "Installation incomplete", "description": "The installation is incomplete, the mobile app was never set up.", "category": "installation_issue"}
+{"id": "T054", "product": "solar", "subject": "Wrong tilt", "description": "Panels were mounted flat; we were told they would be tilted south.", "category": "installation_issue"}
+{"id": "T055", "product": "cctv", "subject": "Wire left on floor", "description": "Technician left extra wire on the floor near the stairs.", "category": "installation_issue"}
+{"id": "T056", "product": "purifier", "subject": "Inlet connected wrongly", "description": "The inlet seems wrongly connected, it takes hot water line.", "category": "installation_issue"}
+{"id": "T057", "product": "purifier", "subject": "Filter change due", "description": "It has been a year, please change the filters.", "category": "maintenance_request"}
+{"id": "T058", "product": "solar", "subject": "Panel cleaning", "description": "Please arrange cleaning of the panels, lots of dust.", "category": "maintenance_request"}
+{"id": "T059", "product": "purifier", "subject": "Service due", "description": "The purifier shows service due on the display.", "category": "maintenance_request"}
+{"id": "T060", "product": "cctv", "subject": "Annual check", "description": "Please do the annual maintenance check of all cameras.", "category": "maintenance_request"}
+{"id": "T061", "product": "purifier", "subject": "Replace membrane", "description": "We would like to replace the RO membrane.", "category": "maintenance_request"}
+{"id": "T062", "product": "solar", "subject": "Routine service", "description": "Requesting the routine six-month service visit.", "category": "maintenance_request"}
+{"id": "T063", "product": "purifier", "subject": "AMC visit", "description": "When is my next AMC visit? Please schedule it.", "category": "maintenance_request"}
+{"id": "T064", "product": "solar", "subject": "Battery water top up", "description": "Please send someone to check and top up the battery.", "category": "maintenance_request"}
+{"id": "T065", "product": "solar", "subject": "Subsidy documents", "description": "I need a copy of the documents for the subsidy claim.", "category": "other"}
+{"id": "T066", "product": "cctv", "subject": "Add another user", "description": "How do I add my son to the camera app?", "category": "other"}
+{"id": "T067", "product": "purifier", "subject": "Change address", "description": "We moved; please update my address.", "category": "other"}
+{"id": "T068", "product": "solar", "subject": "Invoice request", "description": "Please send the GST invoice for my order.", "category": "other"}
+{"id": "T069", "product": "cctv", "subject": "Question about plan", "description": "Is cloud backup available for my cameras?", "category": "other"}
+{"id": "T070", "product": "solar", "subject": "Call me back", "description": "Please call me back regarding my account.", "category": "other"}
+{"id": "T071", "product": "purifier", "subject": "Want to buy one more", "description": "I want to buy another purifier for my office.", "category": "other"}
+{"id": "T072", "product": "solar", "subject": "Warranty question", "description": "How long is the warranty on my inverter?", "category": "other"}

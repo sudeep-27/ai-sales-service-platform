@@ -24,6 +24,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.request_context import get_request_id
@@ -68,6 +69,7 @@ class AppError(Exception):
         if code is not None:
             self.code = code
         self.errors = errors or []
+        self.headers: dict[str, str] | None = None
 
 
 class NotFoundError(AppError):
@@ -152,6 +154,18 @@ async def _app_error_handler(_: Request, exc: Exception) -> JSONResponse:
         title=exc.title,
         detail=exc.detail,
         errors=exc.errors,
+        headers=exc.headers,
+    )
+
+
+async def _integrity_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    # A database constraint caught something the service layer did not. Never echo the
+    # driver message (it can contain data); services map expected cases to specific codes.
+    return problem_response(
+        status=HTTPStatus.CONFLICT,
+        code="CONSTRAINT_VIOLATION",
+        title="Conflict",
+        detail="The request conflicts with existing data or a business rule.",
     )
 
 
@@ -207,5 +221,6 @@ def register_exception_handlers(app: FastAPI) -> None:
     `app.core.middleware.RequestContextMiddleware` instead.
     """
     app.add_exception_handler(AppError, _app_error_handler)
+    app.add_exception_handler(IntegrityError, _integrity_error_handler)
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, _http_error_handler)

@@ -15,8 +15,11 @@ docker compose up -d db            # Postgres 16 with voltline + voltline_test d
 uv sync                            # install (dev deps included) — uv.lock is committed
 cp .env.example .env
 uv run alembic upgrade head
+SEED_DEMO_PASSWORD='<choose one>' uv run python -m app.scripts.seed   # demo org, users per role, products (never in production)
+SEED_DEMO_PASSWORD='<same>' uv run python -m app.scripts.demo_story   # five months of demo history via the API (once; docs/DEMO.md)
 uv run uvicorn app.main:create_app --factory --reload     # http://localhost:8000/api/v1/docs
-uv run pytest --cov                # needs Postgres (TEST_DATABASE_URL)
+uv run pytest --cov                # needs Postgres (TEST_DATABASE_URL); truncates that database
+psql "$URL" -v ON_ERROR_STOP=1 -f tests/sql/constraints_check.sql   # hostile-data checks (rolls back)
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports
 uv run alembic revision --autogenerate -m "<msg>"   # then REVIEW the generated file
 
@@ -38,7 +41,7 @@ pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build
 8. Transactional records are never hard-deleted (cancel/void/archive). Audit sensitive actions via the audit service.
 9. External side effects (email) go through the outbox, never directly inside a request transaction.
 10. AI: all LLM calls through `app/ai/llm` (redaction, timeouts, logging, budgets). AI failure must never block a core workflow. Never claim ML accuracy without an evaluation in `docs/AI_DESIGN.md` procedures. Rule-based scoring is described as rule-based.
-11. Timestamps are `timestamptz` UTC; display in the org timezone (Asia/Kolkata).
+11. Timestamps are `timestamptz` UTC; display in the org timezone (Asia/Kolkata). Business time comes from `app.core.timeutil.utcnow()/today_ist()` only — never `datetime.now()` or SQL `now()` in services (ADR-035).
 12. Status fields use `TEXT + CHECK` mirrored by Python `StrEnum`; state transitions only via explicit service methods.
 
 ## Conventions
@@ -48,6 +51,8 @@ pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build
 - Errors: raise domain exceptions (`app/core/errors.py`) with stable `code`; handler converts to RFC 9457 Problem Details.
 - API paths `/api/v1/...`, plural nouns, explicit action endpoints for transitions.
 - Backend app is created by `create_app()` (no import-time app object); routers live in each module and are included in `app/api/v1/router.py`; new models must be imported in `app/models_registry.py` for Alembic.
+- Frontend data: UI depends on repository interfaces (`features/<module>/repository.ts`); demo implementations must be visibly labelled (ADR-019). Pure logic (query, scoring, validation) lives outside components and has Vitest tests. Read time via `useNow()`, never `new Date()` during render.
+- Frontend UI: prefer native accessible elements wrapped in shadcn-style components before adding UI packages (ADR-018). Every visible action works or is disabled with an explanation.
 - Frontend: pages in `src/app`, UI primitives in `src/components/ui`, domain display components in `src/components/domain`, feature UI in `src/features/<module>`, all HTTP calls through `src/lib/api` (`apiRequest` throws `ApiError`). Components never call `fetch` directly.
 - TypeScript strict; no `any`; server data via generated types (hand-written in `src/lib/api/types.ts` until the generator lands); forms with react-hook-form + zod; data fetching with TanStack Query on the client.
 - UI from `components/ui` (shadcn) and `components/domain`; follow `docs/DESIGN_SYSTEM.md` (status colours via `StatusBadge` only; money via `MoneyText`).
@@ -62,6 +67,8 @@ pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build
 - Run lint, type-check and tests before declaring a task done.
 
 ## Security
+- Auth = server-side sessions (ADR-020). Mutations need `X-Requested-With` (CSRF guard). New routes need `require("perm")` or an entry in `PUBLIC_ROUTES` — a test enforces this.
+- Out-of-scope records return 404 (not 403). Keep GET endpoints free of side effects (SameSite=Lax).
 - Never commit secrets or `.env`. Never put secrets in `NEXT_PUBLIC_*`. No PII in logs.
 - Don't weaken auth, CORS, CSP or permission checks to make something work — fix the root cause.
 

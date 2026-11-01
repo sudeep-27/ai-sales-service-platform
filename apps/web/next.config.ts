@@ -28,6 +28,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Keep the development-only Next.js button away from the sidebar's user menu.
+  devIndicators: { position: "bottom-right" },
   async rewrites() {
     const backend = apiInternalUrl();
     // Returned as an array, these are "afterFiles" rewrites: real routes win, so the

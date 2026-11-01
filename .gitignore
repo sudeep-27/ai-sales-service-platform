@@ -31,3 +31,8 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local logs and saved command output
+*.log
+apps/api/*.txt
+apps/web/*.txt

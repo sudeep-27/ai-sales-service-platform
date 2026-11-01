@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import Database
+from app.core.rate_limit import RateLimiter
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -32,3 +33,16 @@ async def get_session(
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 DatabaseDep = Annotated[Database, Depends(get_database)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+
+def get_rate_limiter(request: Request) -> RateLimiter:
+    limiter: RateLimiter = request.app.state.rate_limiter
+    return limiter
+
+
+def client_ip(request: Request) -> str | None:
+    """Client address as seen by the ASGI server (uvicorn resolves proxy headers on Render)."""
+    return request.client.host if request.client else None
+
+
+RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]

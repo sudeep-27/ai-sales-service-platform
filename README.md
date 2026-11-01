@@ -1,54 +1,77 @@
-# AI-Powered Sales, Product Recommendation and Service Management System
+# Voltline: sales, recommendation and service management
 
-Business management SaaS for a company selling and installing solar systems, CCTV and water purifiers — from product discovery and explainable recommendations through quotations, orders, installation, warranty, maintenance and service.
+A full-stack business system for a company that sells and installs **solar systems, CCTV and water purifiers**: from a customer finding the right product, through quotations, orders and payments, to installation, warranty, maintenance and after-sales service, with reports for the owner.
 
-**Status:** Phase 0 (engineering foundation) — see [`docs/PROGRESS.md`](docs/PROGRESS.md).
+Built as a portfolio project with production habits: server-side authorisation on every endpoint, money as exact decimals, database constraints and triggers that protect stock, payments and timelines, migrations, CI, and a realistic demo dataset produced through the real API.
 
-## Quick start
+**Status:** core business workflows complete and verified (see [`docs/PROGRESS.md`](docs/PROGRESS.md)). Deployment is next.
 
-Prerequisites: Git, Docker, Python 3.13 + [uv](https://docs.astral.sh/uv/), Node 22 + pnpm 10.
+## What it does
+
+| Area | Highlights |
+|---|---|
+| **Recommendations** | Questionnaires for solar, CCTV and purifiers. Rule-based ranking with a score breakdown for every product and a reason for every exclusion; staff turn a result into a quotation in one click |
+| **Leads (CRM)** | Leads from phone, walk-in, referral, website and the wizard; claiming, follow-ups, a transparent priority score, team dashboard |
+| **Quotations & orders** | Prices, discounts and GST computed on the server only; approval above a discount limit; sent quotations are frozen (revisions instead); acceptance creates the order and reserves stock |
+| **Payments** | Recorded payments with references (never card details), voids with reasons, balances always derived by the server |
+| **Installation & maintenance** | Visit booking with no double-booked technicians (enforced in the database), checklists, serial numbers, warranties, maintenance plans |
+| **Service tickets** | Warranty check, SLA deadlines by priority, timelines with internal notes, parts from stock, customer confirmation |
+| **AI triage** | Safety rule first (hazard words raise P1); optional Claude classifier with redaction, a strict schema, timeouts, budget and logging; keyword fallback; staff decide |
+| **Reports** | Booked vs collected per month, funnel and conversion by source, SLA met/missed, technician workload, recommendation use; no forecast until there is enough history |
+| **Roles** | Admin, sales executive, technician, customer portal, each limited on the server (out-of-scope records return 404) |
+
+## Stack
+
+**Backend:** Python 3.13 · FastAPI · Pydantic v2 · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 · pytest · ruff · mypy (strict)
+**Frontend:** Next.js 16 · React 19 · TypeScript (strict) · Tailwind v4 · Vitest
+**Ops:** GitHub Actions (lint, types, migrations round-trip, hostile-data SQL checks, tests, dependency audits, secret scan)
+
+## Try it locally
+
+Prerequisites: Python 3.13 + [uv](https://docs.astral.sh/uv/), Node 22 + pnpm 10, PostgreSQL 16 (or `docker compose up -d db`).
 
 ```bash
-docker compose up -d db                        # PostgreSQL 16 (voltline + voltline_test)
-
 cd apps/api
-cp .env.example .env
-uv sync                                        # first run creates uv.lock — commit it
+cp .env.example .env                                   # set DATABASE_URL and TEST_DATABASE_URL
+uv sync
 uv run alembic upgrade head
-uv run uvicorn app.main:create_app --factory --reload   # http://localhost:8000/api/v1/docs
+SEED_DEMO_PASSWORD='<choose one>' uv run python -m app.scripts.seed
+SEED_DEMO_PASSWORD='<same>' uv run python -m app.scripts.demo_story   # five months of demo history
+uv run uvicorn app.main:create_app --factory --reload  # http://localhost:8000/api/v1/docs
 
-cd ../web                                      # in a second terminal
+cd ../web                                              # second terminal
 cp .env.example .env.local
-pnpm install                                   # first run creates pnpm-lock.yaml — commit it
-pnpm dev                                       # http://localhost:3000
+pnpm install
+pnpm dev                                               # http://localhost:3000
 ```
 
-The home page shows a live **System status** card that calls the API through the Next.js `/api/v1` rewrite and reports database and migration state.
+Sign in as `admin@voltline.test`, `sales@voltline.test`, `tech@voltline.test` or `customer@voltline.test` with the seed password. [`docs/DEMO.md`](docs/DEMO.md) has a ten-minute walkthrough.
 
-Run everything CI runs: `make check` (lint, format, types, tests, build).
+**Checks:** `uv run ruff check . && uv run mypy && uv run pytest` (API, needs `TEST_DATABASE_URL`) · `pnpm lint && pnpm typecheck && pnpm test` (web).
 
 ## Repository layout
 
 ```
-apps/api      FastAPI modular monolith (Python 3.13, SQLAlchemy async, Alembic)
-apps/web      Next.js App Router (TypeScript, Tailwind v4, shadcn/ui)
-docs/         Product, architecture and engineering documentation
-infra/        Local infrastructure helpers
+apps/api      FastAPI modular monolith: one package per business module, routers → services → models
+apps/web      Next.js app: staff app, customer portal, landing page
+docs/         Product, architecture, database, API, AI, security, decisions (ADRs), progress
 .github/      CI workflows and Dependabot
 ```
 
 | Doc | Purpose |
 |---|---|
-| [PRD](docs/PRD.md) | Goals, roles, permissions, workflows, rules, MVP scope |
-| [Architecture](docs/ARCHITECTURE.md) | System shape, modules, API conventions, auth, jobs, storage |
-| [Database design](docs/DATABASE_DESIGN.md) | Schema, constraints, transactions |
-| [API specification](docs/API_SPECIFICATION.md) | Conventions and endpoint map |
-| [AI design](docs/AI_DESIGN.md) | Recommender, assistant, triage, lead score, forecasting — with evaluation plans |
-| [Design system](docs/DESIGN_SYSTEM.md) | Visual language, patterns, states, accessibility |
-| [Security](docs/SECURITY.md) | Threat model and controls |
-| [Deployment](docs/DEPLOYMENT.md) | Vercel + Render + managed Postgres, CI/CD, rollback |
-| [Test plan](docs/TEST_PLAN.md) | Strategy, must-have cases, quality gates |
-| [Roadmap](docs/ROADMAP.md) | Phases with acceptance criteria |
-| [Decisions](docs/DECISIONS.md) | ADRs and pending decisions |
+| [PRD](docs/PRD.md) | Goals, roles, permissions, workflows, rules |
+| [Architecture](docs/ARCHITECTURE.md) | Modules, API conventions, auth, jobs |
+| [Database design](docs/DATABASE_DESIGN.md) | Schema, constraints, triggers, migrations |
+| [API specification](docs/API_SPECIFICATION.md) | Endpoints as built |
+| [AI design](docs/AI_DESIGN.md) | Recommender, triage, evaluation |
+| [Security](docs/SECURITY.md) | Controls and documented residual risks |
+| [Decisions](docs/DECISIONS.md) | ADRs |
+| [Demo guide](docs/DEMO.md) | Demo data and walkthrough |
 
-**Stack:** Next.js · React · TypeScript · Tailwind · shadcn/ui · FastAPI · Pydantic · SQLAlchemy · Alembic · PostgreSQL · scikit-learn (when data justifies it) · LLM API · pytest · Playwright · Vercel · Render · GitHub Actions.
+## Honest limits
+
+- Demo data is synthetic and the business is fictional.
+- Recommendations are rule-based scoring, not machine learning.
+- Triage quality has been measured only on a small synthetic set written by the developer; the AI path has not been evaluated with real tickets.
+- Passing tests is not a security certification; known residual risks are listed in [`docs/SECURITY.md`](docs/SECURITY.md).

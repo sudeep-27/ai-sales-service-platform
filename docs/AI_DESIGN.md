@@ -87,6 +87,8 @@ Insufficient inputs → ask for missing required fields; no eligible products �
 ### Limitations
 Sizing formulas are approximations; site survey still required for solar (shading, roof structure). Weights are expert-set, not learned. Shown in UI as "Estimate — final design after site survey".
 
+**Implementation status (step 6a, ADR-032):** built in `app/ai/recommender` (`rules.py` = assumptions, limits and weights with `RULESET_VERSION`; `engine.py` = derive → filter → score → rank → explain; `inputs.py` = the questionnaire and its validation). Differences from the plan above, due to the catalogue data: solar kits are eligible from 85% to 150% of the size needed (not ±15%); the purifier running-cost factor is omitted (weights: technology 0.40, capacity 0.20, budget 0.20, warranty 0.10, availability 0.10); without a budget the budget factor becomes value for money (price per kW / channel / litre against the best match); CCTV audio and phone viewing not listed on a product produce a "check with sales" warning instead of an exclusion. The golden suite has 33 scenarios on fixture catalogues (`tests/unit/test_recommender.py`) plus property tests; it has not yet been reviewed by a domain expert, so no agreement figure is claimed. Hypothesis is not used (no extra dependency); the properties run over fixed grids of inputs.
+
 ---
 
 ## B. Conversational sales assistant (grounded)
@@ -164,6 +166,8 @@ LLM down ⇒ ticket is still created, triage marked `pending`, safety rule still
 
 ### Limitations
 Synthetic evaluation data initially; English only; troubleshooting quality bounded by KB content.
+
+**Implementation status (step 6b, ADR-033):** `app/ai/triage/rules.py` (safety rule, keyword classifier), `app/ai/triage/llm.py` (prompt `triage-v1`, forced tool schema, validation), `app/ai/llm/` (provider adapter for Claude, `FakeLLM` for tests, redaction, call log and monthly token budget), `app/support/triage.py` (runs after the ticket is saved, falls back to rules, stores suggestions). Differences from the plan: labels are the nine ticket categories; KB troubleshooting suggestions are not built (no approved KB yet); a `RecordedLLM` replay mode is not needed yet because tests use `FakeLLM` and the provider adapter is tested with a mock HTTP transport. Measured on the 72-example synthetic set: keyword rules accuracy 0.90, macro-F1 0.91, critical recall 1.00 — optimistic, same author for rules and examples; no AI figure is claimed until `python -m app.scripts.triage_eval --llm` has been run with a key.
 
 ---
 
