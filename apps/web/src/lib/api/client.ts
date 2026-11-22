@@ -2,6 +2,21 @@ import { ApiError, networkProblem, toProblem } from "./errors";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
+type SessionEndedListener = () => void;
+const sessionEndedListeners = new Set<SessionEndedListener>();
+
+/**
+ * Be told when the server answers 401 to an app request (the session expired, was
+ * revoked or the user was deactivated). The auth endpoints themselves are excluded:
+ * their 401s are ordinary answers ("not signed in", "wrong password").
+ */
+export function onSessionEnded(listener: SessionEndedListener): () => void {
+  sessionEndedListeners.add(listener);
+  return () => {
+    sessionEndedListeners.delete(listener);
+  };
+}
+
 export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   /** JSON-serialisable request body. */
   json?: unknown;
@@ -35,8 +50,14 @@ export function apiBaseUrl(): string {
  * Contains no business logic.
  */
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { json, allowStatuses = [], timeoutMs = DEFAULT_TIMEOUT_MS, headers, signal, ...init } =
-    options;
+  const {
+    json,
+    allowStatuses = [],
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    headers,
+    signal,
+    ...init
+  } = options;
 
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
@@ -59,7 +80,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   } catch (error) {
     const timedOut = timeoutSignal.aborted;
     throw new ApiError(
-      networkProblem(timedOut ? "The server took too long to respond." : "Could not reach the server."),
+      networkProblem(
+        timedOut ? "The server took too long to respond." : "Could not reach the server.",
+      ),
       { cause: error },
     );
   }
@@ -69,6 +92,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   if (response.ok || allowStatuses.includes(response.status)) {
     return body as T;
+  }
+  if (response.status === 401 && !path.startsWith("/api/v1/auth/")) {
+    for (const listener of sessionEndedListeners) listener();
   }
   throw new ApiError(toProblem(response.status, body, requestId));
 }
@@ -82,10 +108,9 @@ async function readBody(response: Response): Promise<unknown> {
     try {
       return await response.json();
     } catch (error) {
-      throw new ApiError(
-        toProblem(response.status, null, response.headers.get("x-request-id")),
-        { cause: error },
-      );
+      throw new ApiError(toProblem(response.status, null, response.headers.get("x-request-id")), {
+        cause: error,
+      });
     }
   }
   return await response.text();

@@ -3,7 +3,7 @@
 Update at the end of every working session: what changed, what's next, blockers.
 
 ## Current phase
-**Core business workflows (Prompt 5), built in six increments:** (1) sign-in + catalogue & inventory ✅, (2) CRM leads ✅, (3) quotations ✅, (4) orders & payments ✅, (5) installation (5a ✅) & service (5b ✅), (6) recommendations (6a ✅), AI triage (6b ✅), analytics (6c ✅) and the end-to-end scenario (6d ✅). **Prompt 5 complete.** Now: first push to GitHub (CI), then deployment. README rewritten for the finished scope; `.gitignore` also ignores saved command output (`*.log`, `apps/*/*.txt`).
+**Core business workflows (Prompt 5), built in six increments:** (1) sign-in + catalogue & inventory ✅, (2) CRM leads ✅, (3) quotations ✅, (4) orders & payments ✅, (5) installation (5a ✅) & service (5b ✅), (6) recommendations (6a ✅), AI triage (6b ✅), analytics (6c ✅) and the end-to-end scenario (6d ✅). **Prompt 5 complete.** **Prompt 6 (recommendation engine v2):** 6.1 engine, evaluation and API ✅; 6.2 outcome tracking, weights settings and the comparison UI ✅ — **Prompt 6 complete** (731 backend + 111 web tests, browser check, 2026-11-01). **Prompt 7 (AI sales assistant and service intelligence):** 7.1 assistant, knowledge base and chat UI ✅ (853 backend tests after two small fixes, web tests, browser check); 7.2 service intelligence ✅ (871 backend tests after two small fixes, browser check); 7.3 evaluation, knowledge admin page and docs ✅ — **Prompt 7 complete** (876 backend + 129 web tests, evaluations, browser check, 2026-11-02). **Prompt 8 (analytics, polish, production readiness):** 8.1 analytics and customer feedback ✅ (898 backend + 135 web tests after one test fix); 8.2 frontend quality review ✅ (119 targeted backend + 147 web tests, lint, type-check); 8.3 Playwright tests ✅ (22 browser tests pass on the developer machine in 3.7 min; lint and type-check clean); 8.4 engineering checks ← *current*. GitHub is deferred until the whole project is finished (a first push on 2026-11-01 was removed at the developer's request; the local Git history and commits are kept). README rewritten for the finished scope; `.gitignore` also ignores saved command output (`*.log`, `apps/*/*.txt`).
 
 ## Status by phase
 | Phase | Status |
@@ -16,10 +16,137 @@ Update at the end of every working session: what changed, what's next, blockers.
 | 3 Quotations, orders, payments | ✅ Verified on the developer machine (steps 3 and 4) |
 | 4 Field service | ✅ Installation and maintenance visits verified on the developer machine (115 integration tests, browser check); full backend suite 476 passed (2026-10-31) |
 | 5 Support & triage | ✅ Service tickets (5b) and triage (6b) verified on the developer machine |
-| 6 Assistant | ⏳ |
+| 6 Assistant | ✅ Prompt 7 verified on the developer machine: assistant, knowledge base, service intelligence, evaluations (876 backend + 129 web tests) |
 | 7 Reporting & polish | 🟡 Business reports page verified on the developer machine (step 6c); polish later |
 
 ## Log
+
+### 2026-11-02 — Prompt 8, step 8.4: engineering checks (tools)
+**Built**
+- `app/scripts/secret_scan.py` (`uv run python -m app.scripts.secret_scan --history`): scans what Git would publish (tracked files plus new files .gitignore does not exclude) and, with `--history`, every line ever committed, for provider keys, private keys, tokens, database URLs with a password for a non-local host, and committed `.env` files. Prints file, line and rule, never the value. Standard library only, so CI runs it without installing anything (new `secret-scan` job beside gitleaks in `security.yml`). Unit tests use samples assembled at run time.
+- `.github/workflows/e2e.yml`: the Playwright suite in CI with a PostgreSQL service (written; runs on the first push).
+- Here: the scan of this copy's files and history finds nothing.
+
+**First full run on the developer machine:** ruff, format, mypy (218 files), import contracts (2 kept) clean; **922 passed, 1 failed**; coverage 79.54 % against the 80 % gate.
+- *The failure was a real guard weakness, not a test problem.* The grounding check took every number in tool results as evidence, including the digits of record ids and timestamps, so whether "20% off" counted as traceable depended on a random uuid and the time of day. Fixed at the root: ids and machine timestamps are not evidence; dates inside timestamps now count, read as the IST day (they were not recognised before). Regression tests added; the guard evaluation is unchanged (grounding recall 0.80 / precision 0.89).
+- *Coverage was mismeasured, not missing.* Services with dozens of tests showed about 50 % with the missing lines right after database calls: coverage loses track across SQLAlchemy's greenlet switches. `concurrency = ["greenlet", "thread"]` in the coverage settings; the gate stays at 80 %.
+
+**Checks run on the developer machine:** full backend suite with coverage, ruff format check, mypy, import contracts; web format check, lint, type-check, tests, production build; `pnpm audit --prod`; `pip-audit` on the locked runtime dependencies; the secret scan with history. Results and the final limitations follow.
+
+### 2026-11-02 — Prompt 8, step 8.3b: Playwright business journeys
+**Built:** four journey tests (`e2e/06`–`09`): recommendation → quote request → lead; quotation built in the form → sent → accepted by the customer → order with the same total and reserved stock → payment recorded → report figures rise by exactly those amounts; inventory adjustment (refused when it would remove reserved units, recorded in the history when valid); service ticket raised → assigned → started → resolved → rated → counted in the reports with its comment. Report and stock checks compare exact paise and unit counts read through the API before and after, so they do not depend on what earlier tests created. The e2e server's progress lines use ASCII ("...") so the Windows console shows them correctly.
+
+**Verification status:** first run on the developer machine: 19 of 22 passed (7.3 min). Failures were in the tests: the quotation form's "Customer" label also names its section (now found as a search box); the star radios are visually hidden inside their labels (now clicked through the label, as a person would); and the session-ended test raced the dashboard's own requests, which (correctly) redirected to sign-in before the test clicked (it now waits for the page to finish loading). Fixed in fix1 (tests only). Second run: 21 of 22; the last line of the quotation journey matched both "Sales" and "Sales forecast" headings (now exact); fix2. Third run: **22 of 22 passed** (3.7 min); web format, lint and type-check clean.
+
+### 2026-11-02 — Prompt 8, step 8.3a: Playwright end-to-end tests (infrastructure and first suite)
+**Built**
+- `apps/web/playwright.config.ts` and `apps/web/e2e/`: 18 browser tests in five files — authentication, role permissions and customer data isolation, product discovery, AI provider failure, invalid input (details in TEST_PLAN §4). `pnpm e2e` runs them; `pnpm e2e:report` opens the HTML report.
+- `app/scripts/e2e_server.py`: recreates and seeds the throwaway `voltline_e2e` database (refuses any other name and `APP_ENV=production`) and serves the API on :8001 with its own settings.
+- Settings: `VOLTLINE_ENV_FILE=none` ignores `apps/api/.env` (so the e2e server can never use the Neon URL or a real AI key); `ANTHROPIC_BASE_URL` (default the real API; must be https in production) lets the tests point the provider at a dead address.
+- Tests: unit tests for the e2e server's safety checks, the env-file switch and the provider URL.
+
+**Verification status:** first run on the developer machine: 15 of 18 passed in 3 minutes. The failures were test mistakes: the sign-in helper did not sign out first (the sign-in page sends a signed-in user on to the app), `getByRole("alert")` also matched the empty Next.js route announcer, and the product test changed the category before the cleared search had reached the address. Fixed in fix1 (tests only).
+
+### 2026-11-02 — Prompt 8, step 8.2: frontend quality review
+**Method.** Every page under `/app` was reviewed for the Prompt 8 list (responsive layout, navigation, accessible controls, loading/empty/error states, validation messages, API errors, filtering and pagination, keyboard use, date and money formats, dead or misleading actions). The mechanical rules are now enforced by `src/ui-conventions.test.ts`, which scans the source: every button has an action, icon-only buttons have a name, only native controls take clicks, no placeholder links or "coming soon" items, dates/times only through `lib/format`, every in-app link points at an existing page. The visual and keyboard checks are in the browser checklist below.
+
+**Already in place (confirmed, not changed):** all nine record lists use the shared `DataTable` (real table semantics, `aria-sort`, skeleton/empty/error states) with search, filters and pagination; dialogs are native `<dialog>` (focus trapped, Escape closes); forms use `FormField` (label, hint and error wired with `aria-describedby`); toasts are announced; money and dates go through `formatMoney`/`formatDate` (en-IN, IST); wide tables scroll horizontally on phones.
+
+**Fixed**
+- *Misleading placeholder:* the sidebar showed a disabled "Settings — Phase 1" item for a page that does not exist; removed (with the unused "planned phase" mechanism). Account settings are listed in the new `docs/KNOWN_LIMITATIONS.md`.
+- *Session expiry:* a 401 from any app request (expired, revoked or deactivated session) now ends the session in the browser and sends the user to sign-in with "Your session has ended", returning to the same page afterwards; before, every panel showed an error and "Try again" could never succeed. Auth endpoints are excluded (their 401s are ordinary answers).
+- *Sign-out:* if the sign-out request fails, the user is told and stays signed in, instead of appearing signed out while the session cookie still works; an already-expired session counts as signed out.
+- *Notifications:* the page showed only the newest 50 with no way to see older ones; now paged (20 a page) with an All/Unread filter, and an icon per area (stock, sales, service, feedback) instead of a "bell off" icon for everything. API: `GET /notifications` takes `offset` and returns `total`.
+- *Mobile navigation drawer:* now a labelled modal: focus moves into it, Tab stays inside, Escape closes it and focus returns to the menu button; the menu button reports `aria-expanded`.
+- *Validation messages:* the Reports custom period explains visibly why Apply is disabled (missing date, start after end, more than 24 months — the server's rules); scoring weights show "Each category must add up to 100%" next to the disabled Save button instead of only in a tooltip.
+- *API errors in forms:* if the categories, the sales team or the customer's products cannot be loaded, the new-lead and new-ticket forms say so instead of showing an empty list.
+- *Formats:* the recommendation answer summary formatted money itself; now uses `formatMoney`.
+
+**Tests:** backend `test_paging_and_unread_filter` (notifications); web: UI convention scan (7), session-ended announcement in the API client, report period validation, notification grouping and safe links.
+
+**Verification status:** developer machine: ruff, mypy clean; notification and authorisation tests 119 passed; web format, lint, type-check, 147 tests passed. Here: the convention scan was checked to catch deliberately broken code.
+
+### 2026-11-02 — Prompt 8, step 8.1: analytics definitions, new report sections, customer feedback
+**Built**
+- `docs/METRICS.md`: precise definitions for every report figure (period and month boundaries in IST, snapshots, cancelled orders, voided payments as refunds, missing data).
+- Reports API: quotations (sent/accepted/rejected/expired/awaiting, conversion, won of decided, time to decision; superseded versions excluded), product performance (top ten with units, orders, share, times quoted), voided payments, inventory alerts (snapshot), open and overdue tickets (snapshot by priority, unassigned, oldest), customer feedback (ratings, distribution, low ratings, response rate, by technician, latest comments).
+- Customer feedback (ADR-041, migration 0015, new `app/feedback` module): rate a completed installation or a resolved/closed ticket once; low ratings notify admins; permissions `feedback:submit` (customers) and `feedback:read` (admins, sales); finished-job lookups through the support and field-service services.
+- Web: Reports page sections for quotations, product performance, inventory alerts, open tickets, feedback; voided payments on Collected; feedback form (keyboard-accessible star radios) on resolved tickets and completed installations; "Tell us how we did" card on the customer dashboard.
+- Charts: kept the in-house accessible charts (ADR-041 explains why not Chart.js).
+- Tests: integration (feedback: rules, duplicates, other customers, staff, invalid input, low-rating alerts, pending, who can read, report figures; report sections: conversion with revisions and drafts, empty rates, product performance and voids, inventory alerts, open/overdue tickets, IST day boundary), authorisation cases; web tests for the new report helpers and the feedback form.
+- Docs: METRICS.md, ADR-041, DATABASE_DESIGN, API_SPECIFICATION, DESIGN_SYSTEM, SECURITY R47.
+
+**Verification status:** developer machine: migration 0014→0015, ruff, mypy clean; 897 of 898 backend tests passed — the failing test moved a ticket's deadline before its creation time, which a database check forbids; fix1 moves the report's clock instead (test-only change); after fix1 the report-section tests pass (6) and the web checks pass (135 tests). Here: migration 0015 up/down/up on PostgreSQL 16; report and feedback web helper tests pass; stub type-check passes. Full test runs and the browser check on the developer machine.
+
+### 2026-11-02 — Prompt 7, step 7.3: evaluation, knowledge administration, documentation
+**Built**
+- Retrieval evaluation: `evals/knowledge_retrieval_v1.json` (38 questions incl. 5 deliberate paraphrases, 3 leakage probes), `app/knowledge/evaluation.py`, `python -m app.scripts.knowledge_eval`. Measured on PostgreSQL 16: Hit@1 0.89, Recall@3 0.95, MRR@5 0.93, leaks 0; misses are two paraphrases with no shared words.
+- Guard evaluation: `evals/assistant_guards_v1.json` (20 grounding answers, 20 requests, 8 answers), `app/ai/assistant/evaluation.py`, `python -m app.scripts.assistant_eval` (offline): grounding recall 0.80 / precision 0.89, safety recall 0.91 with no false alarms, unsafe answers recall 0.75 / precision 1.00; known misses documented.
+- Rules changed by the evaluation: quantities must match the same unit in the evidence (grounding recall 0.70 → 0.80); "smell … burning" is a hazard phrase (safety recall 0.82 → 0.91; shared with triage).
+- Web: Knowledge base page for admins (documents with status, audience, version, approver, passages; withdraw/approve; "Try a search"), nav item.
+- Tests: unit (guard evaluation with pinned misses, retrieval scoring, dataset), integration (retrieval evaluation thresholds on the real search, no leaks); web tests for the knowledge helpers and navigation.
+- Docs: AI_DESIGN §B evaluation table, before/after numbers and the not-yet-run live model evaluation; README (assistant, knowledge, evaluations, AI setup); DEMO walkthrough steps 8–9.
+
+**Verification status:** guard evaluation, triage evaluation and assistant guard/loop unit tests pass here; the retrieval numbers were measured on PostgreSQL 16 with the same ranking; knowledge web tests (5) pass; stub type-check passes. Browser check passed on the developer machine (2026-11-02): Knowledge base page, Try a search, withdraw/approve reflected in the assistant's sources. On the developer machine: ruff and mypy (207 files) clean, **876 backend tests passed**, **129 web tests passed** (format, lint, typecheck clean); `assistant_eval` and `knowledge_eval` printed exactly the figures above. **Prompt 7 complete.**
+
+**Next:** verify 7.3 — then Prompt 7 is complete. Remaining roadmap: polish (feedback, accessibility/performance, E2E tests, demo reset, README screenshots), deployment with new demo passwords, and the GitHub push.
+
+### 2026-11-01 — Prompt 7, step 7.2: service intelligence
+**Built**
+- Priority explanations on every triage suggestion (`priority_reason`, deterministic, ADR-040).
+- `GET /tickets/{id}/guidance`: approved troubleshooting passages per ticket, filtered by audience; possible hazards give customers only the safety notice and safety passages.
+- `GET /tickets/{id}/brief`: technician brief (staff only) from the ticket, product, warranty, earlier tickets on the same product, visits, parts and matching technician checks, with a copyable text version; no AI call.
+- Catalogue: category of any product; support uses the knowledge service for passages.
+- Web: "Why this priority" in the triage panel; Troubleshooting guidance card for everyone on the ticket page (safety notice first, technician checks in their own section); Technician brief card with Copy for staff.
+- Tests: unit (priority explanations), integration (explanation on triage, customer-safe guidance, technician checks, hazard → safety only, privacy, no documents, brief content and safety note, sales vs customers, earlier tickets), authorisation cases; web tests for the guidance helpers.
+- Docs: ADR-040, AI_DESIGN §C, API_SPECIFICATION, SECURITY R46.
+
+**Verification status:** fix1: the first run on Windows stopped at import because the brief formatted times with `ZoneInfo("Asia/Kolkata")` and Windows has no time-zone database; it now uses the fixed India offset from `timeutil` (a unit test keeps `ZoneInfo` out of the app). Second run: 870 of 871 passed; the failing test raised its second ticket with a description shorter than the 10-character minimum (test bug, fixed in fix2). Priority explanation unit tests (4) and web helper tests pass here; the guidance searches were checked against the shipped documents in PostgreSQL; stub type-check passes. Full test runs and the browser check on the developer machine.
+
+**Next:** verify 7.2; then 7.3 (retrieval and grounding evaluation, knowledge admin page, final AI docs).
+
+### 2026-11-01 — Prompt 7, step 7.1: sales assistant, knowledge base and chat
+**Built**
+- Knowledge base (ADR-038, migration 0014): approved Markdown documents in `apps/api/knowledge/` (warranty, installation, safety, ticket priorities, solar/CCTV/purifier care and troubleshooting with technician-only sections, a staff sales guide — sample wording), chunked at headings, PostgreSQL full-text search with audiences (customer < staff < technician), `knowledge_ingest` script (also run by the seed), admin list/withdraw/approve API, search API.
+- Assistant (ADR-039): conversations, messages and confirmable actions (migration 0014); an allow-listed tool set calling the catalogue, recommendations, knowledge, sales (price preview), support (own tickets) and CRM services with permission re-checks; a provider-agnostic tool loop ending in a `respond` tool; grounding check (invented prices, discounts, warranty periods, dates and quantities are withheld), safety replies for hazards and repair-it-yourself requests, redaction, call logging, rate and size limits, monthly budget, search mode without AI or when the provider fails; enquiries become leads (source `assistant`) only when the customer confirms.
+- LLM layer: `converse()` for multi-turn tool use on the Anthropic adapter and `FakeLLM` (scripted turns, recorded messages and offered tools).
+- Catalogue: verified product facts and term search for published products; support: tickets by number under the record-level policy; CRM: quote requests with a source.
+- Web: Assistant page for every role (conversation list, chat with mode badges, notices, product cards from the catalogue, sources, links, follow-up chips, enquiry confirmation card, delete), "AI unavailable" banner in search mode; `assistant` lead source label.
+- Tests: unit (guards, loop with a scripted model, provider adapter, chunking and shipped documents, tool registry), integration (knowledge ingestion/search/audiences/administration; assistant search mode, grounded answers, price preview, blocked answers, hazards, unsafe answers, provider failure, budget, switch-off, limits, tools per role, ticket privacy, enquiries, conversation privacy), authorisation cases, SQL constraint checks; web tests for the chat helpers and navigation.
+- Docs: ADR-038, ADR-039, AI_DESIGN §B (implementation, model, cost, privacy, limitations), SECURITY R41–R45, API_SPECIFICATION, DATABASE_DESIGN, `.env.example`.
+
+**Verification status:** on the developer machine: migration 0013→0014, ruff, mypy (197 files) clean; 852 of 853 backend tests passed, the one failure was a test expecting the wrong refusal message (the loop refuses a tool not offered to the user before the executor's own permission check) and is fixed in fix1. `knowledge_ingest` failed on the developer machine (it did not load every model, so the audit log's foreign key to users could not be resolved); fixed in fix2 with a regression test that imports each script in a fresh interpreter. After the fixes: 29 assistant tests pass, the documents load, and the browser check passed (search mode with product cards and sources, safety reply, stock units for staff). Here: migration 0014 up/down/up and the SQL constraint checks pass on PostgreSQL 16; the search ranking was checked in PostgreSQL against the shipped documents; guard, loop and chunking unit tests pass here (57); web helper tests pass here (11); stub type-check passes. The full `pytest`, `mypy`, `pnpm lint/typecheck/test` and the browser check run on the developer machine.
+
+**Next:** verify 7.1; then 7.2 (service intelligence: priority explanation, troubleshooting steps per audience, technician summary) and 7.3 (retrieval and grounding evaluation, knowledge admin page, docs).
+
+### 2026-11-01 — Prompt 6, step 6.2: outcomes, scoring settings, guided form and comparison
+**Built**
+- Outcome tracking (ADR-037, migration 0013): quotations record the recommendation they were prepared from (validated through the recommendations service; protected; copied to revisions); Reports show quotations from recommendations, first-choice and top-three rates, "not recommended" and orders.
+- Scoring settings: `GET/PUT /recommendations/settings` (admins), validated weights per category and the out-of-stock rule, stored as differences from the defaults via a new tenancy settings service, audit-logged.
+- Questionnaire steps: each question has a `section`; every question is in exactly one step (tested).
+- Web: guided step-by-step questionnaire with a review step (server errors jump back to the right step; no duplicate "Not sure" options); result cards with installed price, installation charge, stock and key attributes; side-by-side comparison of up to three products with differences highlighted; the weights used and the score note on every result; Scoring weights page (percent inputs, live total, defaults, out-of-stock switch) linked from Recommendations for admins; quotation form sends the run id; quotation page links back to the recommendation; Reports show the outcome figures.
+- Demo story: its quotations are linked to their recommendations (the story test checks the outcome figures).
+- Tests: integration (quotation link, mismatch, unknown and hidden runs, outcome report; settings read/update/reset, invalid weights, permissions), authorization cases, unit (stored settings, per-category problems, steps), SQL checks for the link; web tests for steps, comparison rows, availability text, weights form and payload.
+- Docs: ADR-037, AI_DESIGN §A (outcomes), API_SPECIFICATION, DATABASE_DESIGN, SECURITY R40.
+
+**Verification status:** migration 0013 up/down/up and SQL checks on PG16; engine and settings unit checks (107) and 107 web unit tests pass here; stub type-check passes. Browser check passed on the developer machine (2026-11-01): guided form, comparison, quote from a recommendation, Scoring weights page, Reports outcome figures. On the developer machine: migrations at head (0013), ruff and mypy clean (175 files), **731 backend tests passed** (9 min 55 s), **111 web tests passed**. **Prompt 6 complete.**
+
+**Next:** the remaining roadmap phases (assistant, polish) and deployment.
+
+### 2026-11-01 — Prompt 6, step 6.1: recommendation engine v2 and evaluation
+**Built**
+- Audit against Prompt 6 (ADR-036). Engine `rec-engine-2`, rules `rec-rules-2026.11`: out of stock is a hard exclusion (organisation can relax it); budgets compare the installed price; solar roof type and shade (usable-roof derating, `roof_types` on products, site-survey warning for heavy shade); kits down to 70% of a roof or sanctioned-load cap accepted; CCTV exact camera count and outdoor rating; purifier yearly running cost factor and a low-power penalty for electric purifiers; comparison attributes per category ("Not listed" when missing).
+- `app/ai/recommender/config.py`: validated per-organisation weights and out-of-stock rule from organisation settings, defaults otherwise; weights and source stored with each run.
+- Evaluation: `evals/recommender_synthetic_v1.json` (32 graded scenarios, 25 products), `app/ai/recommender/evaluation.py` (Hit@1, P@3, R@3, NDCG@3, violations, empty results), `python -m app.scripts.recommender_eval`, comparison with a cheapest-first baseline. Engine 1.00 / 0.54 / 0.98 / 0.97 vs baseline 0.86 / 0.55 / 0.99 / 0.91, 0 violations (synthetic and optimistic; see AI_DESIGN §A).
+- DB (migration 0012): run weights and source (protected), item installation charge, availability, units, attributes; hostile-data checks; verified up/down/up on PG16.
+- API: new questions; installed price, availability, attributes per product; weights, source and the score note per run.
+- Seed: CCTV `outdoor_rated`, purifier `annual_maintenance_inr` (added to existing databases on the next seed, never overwriting edits).
+- Tests: `test_recommender_constraints.py` (budget boundaries incl. installation, empty catalogue, availability, incompatible and missing attributes, ties, explanation consistency, roof/shade, camera count, configuration), `test_recommender_eval.py`, golden scenarios updated for the out-of-stock rule, new input-validation cases, integration tests for installed price/stock/attributes/weights, out-of-stock exclusion and organisation weights.
+- Docs: ADR-036, AI_DESIGN §A (status, evaluation table, caveats, ML plan), API_SPECIFICATION, DATABASE_DESIGN.
+
+**Verified on the developer machine (2026-11-01):** migration 0011 → 0012, ruff, mypy (after typing fixes in the evaluation module), full backend suite 718 passed, `recommender_eval` output identical to the numbers above, seed re-run adding the new attributes.
+
+**Next:** step 6.2 — record which recommended product was quoted and ordered, the weights settings page, the comparison view and a guided form.
 
 ### 2026-11-01 — Prompt 5, step 6d: end-to-end demo story
 **Built**

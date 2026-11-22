@@ -52,6 +52,11 @@ class Quotation(TimestampsMixin, VersionMixin, Base):
         Index("ix_quotations_organization_id_status", "organization_id", "status", "created_at"),
         Index("ix_quotations_lead_id", "lead_id", postgresql_where=text("lead_id IS NOT NULL")),
         Index(
+            "ix_quotations_recommendation_run_id",
+            "recommendation_run_id",
+            postgresql_where=text("recommendation_run_id IS NOT NULL"),
+        ),
+        Index(
             "uq_quotations_one_open_revision",
             "organization_id",
             "quotation_number",
@@ -81,6 +86,11 @@ class Quotation(TimestampsMixin, VersionMixin, Base):
     )
     lead_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), _fk("lead_id", "leads.id", "quotations")
+    )
+    #: The recommendation this quotation was prepared from (set once, at creation).
+    recommendation_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        _fk("recommendation_run_id", "recommendation_runs.id", "quotations"),
     )
     status: Mapped[str] = mapped_column(Text, server_default="draft", default="draft")
     valid_until: Mapped[date] = mapped_column(Date)

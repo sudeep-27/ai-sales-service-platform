@@ -14,6 +14,7 @@ from sqlalchemy import select, update
 from app.ai.recommender import rules
 from app.catalog.models import Category, Product
 from app.inventory.models import StockLevel
+from app.tenancy.models import Organization
 from tests.fixtures import World
 from tests.integration.test_leads import new_lead
 
@@ -208,6 +209,75 @@ class TestRuns:
         assert [r["id"] for r in listed["items"]] == [body["id"]]
         assert listed["items"][0]["top_score"] == top["total_score"]
 
+    async def test_results_carry_installed_price_stock_attributes_and_weights(
+        self, world: World
+    ) -> None:
+        await stock_catalogue(world)
+        async with world.app.state.db.session_factory() as session, session.begin():
+            await session.execute(
+                update(Product)
+                .where(Product.id == world.products["kit"])
+                .values(installation_required=True, installation_charge=Decimal("8000"))
+            )
+        customer = await world.login("cust_a")
+        body = await solar_run(customer)
+        top = body["recommendations"][0]
+        assert (top["price"], top["installation_charge"], top["installed_price"]) == (
+            "185000.00",
+            "8000.00",
+            "193000.00",
+        )
+        assert (top["availability"], top["available_units"]) == ("in_stock", 5)
+        attributes = {a["key"]: a["value"] for a in top["attributes"]}
+        assert attributes["capacity_kw"] == "3 kW"
+        assert attributes["phase"] == "Single phase"
+        assert attributes["warranty"] == "5-year warranty"
+        assert [w["key"] for w in body["weights"]] == list(rules.SOLAR_WEIGHTS)
+        assert sum(w["weight"] for w in body["weights"]) == pytest.approx(1)
+        assert body["config_source"] == "default"
+        assert "not a probability" in body["score_note"]
+        made_to_order = next(e for e in body["excluded"] if e["sku"] == "SVC-INSTALL")
+        assert made_to_order["availability"] == "made_to_order"
+
+    async def test_out_of_stock_products_are_left_out_with_the_reason(self, world: World) -> None:
+        await stock_catalogue(world)
+        async with world.app.state.db.session_factory() as session, session.begin():
+            await session.execute(
+                update(StockLevel)
+                .where(StockLevel.product_id == world.products["kit"])
+                .values(on_hand=0)
+            )
+        customer = await world.login("cust_a")
+        body = await solar_run(customer)
+        assert body["recommendations"] == []
+        kit = next(e for e in body["excluded"] if e["sku"] == "SOL-KIT-3KW")
+        assert kit["reasons"] == ["Out of stock right now"]
+        assert kit["availability"] == "out_of_stock"
+        assert "SOL-KIT-3KW" in skus(body["nearest"])
+
+    async def test_an_organisation_can_tune_the_weights(self, world: World) -> None:
+        await stock_catalogue(world)
+        weights = {
+            "capacity": 0.2,
+            "budget": 0.4,
+            "technology": 0.1,
+            "warranty": 0.1,
+            "brand": 0.1,
+            "availability": 0.1,
+        }
+        async with world.app.state.db.session_factory() as session, session.begin():
+            await session.execute(
+                update(Organization)
+                .where(Organization.id == world.org_id)
+                .values(settings={"recommender": {"weights": {"solar": weights}}})
+            )
+        customer = await world.login("cust_a")
+        body = await solar_run(customer)
+        assert body["config_source"] == "organisation"
+        assert {w["key"]: w["weight"] for w in body["weights"]} == weights
+        factors = body["recommendations"][0]["factors"]
+        assert {f["key"]: f["weight"] for f in factors} == weights
+
     async def test_cctv_and_purifier(self, world: World) -> None:
         await stock_catalogue(world)
         customer = await world.login("cust_a")
@@ -380,3 +450,120 @@ class TestQuoteRequests:
         bob = await world.login("cust_b")
         response = await bob.post(f"{BASE}/runs/{mine['id']}/request-quote", json={})
         assert response.status_code == 404
+
+
+class TestOutcomes:
+    """A quotation can name the recommendation it was prepared from; the reports then show
+    where the quoted product stood in that ranking."""
+
+    async def test_quotation_from_a_recommendation(self, world: World) -> None:
+        await stock_catalogue(world)
+        sales = await world.login("sales")
+        lead = await new_lead(sales, assigned_to=str(world.users["sales"]))
+        body = await solar_run(sales, lead_id=lead["id"])
+        top = body["recommendations"][0]
+        payload = {
+            "customer_id": lead["customer_id"],
+            "lead_id": lead["id"],
+            "recommendation_run_id": body["id"],
+            "items": [{"product_id": top["product_id"], "quantity": "1"}],
+        }
+        created = await sales.post("/api/v1/quotations", json=payload)
+        assert created.status_code == 201, created.text
+        assert created.json()["recommendation_run_id"] == body["id"]
+
+        mismatch = await sales.post(
+            "/api/v1/quotations",
+            json={**payload, "customer_id": str(world.customers["cust_b"]), "lead_id": None},
+        )
+        assert (mismatch.status_code, mismatch.json()["code"]) == (
+            422,
+            "RECOMMENDATION_CUSTOMER_MISMATCH",
+        )
+        unknown = await sales.post(
+            "/api/v1/quotations", json={**payload, "recommendation_run_id": str(uuid.uuid4())}
+        )
+        assert (unknown.status_code, unknown.json()["code"]) == (404, "RECOMMENDATION_NOT_FOUND")
+        sales2 = await world.login("sales2")
+        hidden = await sales2.post(
+            "/api/v1/quotations",
+            json={**payload, "customer_id": lead["customer_id"], "lead_id": None},
+        )
+        assert hidden.status_code == 404
+
+        admin = await world.login("admin")
+        report = (await admin.get("/api/v1/reports/overview")).json()["recommendations"]
+        assert report["quotations_from_runs"] == 1
+        assert (report["quoted_first_choice"], report["quoted_top_three"]) == (1, 1)
+        assert report["first_choice_rate"] == 1.0
+        assert report["orders_from_runs"] == 0
+
+
+SETTINGS = f"{BASE}/settings"
+PRICE_FIRST = {
+    "capacity": 0.1,
+    "budget": 0.6,
+    "technology": 0.1,
+    "warranty": 0.1,
+    "brand": 0.0,
+    "availability": 0.1,
+}
+
+
+class TestScoringSettings:
+    async def test_admins_see_and_change_the_weights(self, world: World) -> None:
+        await stock_catalogue(world)
+        admin = await world.login("admin")
+        current = (await admin.get(SETTINGS)).json()
+        solar = next(c for c in current["categories"] if c["category"] == "solar")
+        assert solar["customised"] is False
+        assert {f["key"]: f["weight"] for f in solar["factors"]} == rules.SOLAR_WEIGHTS
+        assert current["exclude_out_of_stock"] is True
+
+        saved = await admin.put(
+            SETTINGS,
+            json={"weights": {"solar": PRICE_FIRST}, "exclude_out_of_stock": False},
+        )
+        assert saved.status_code == 200, saved.text
+        body = saved.json()
+        solar = next(c for c in body["categories"] if c["category"] == "solar")
+        assert solar["customised"] is True
+        assert {f["key"]: f["weight"] for f in solar["factors"]} == PRICE_FIRST
+        assert next(c for c in body["categories"] if c["category"] == "cctv")["customised"] is False
+        assert body["exclude_out_of_stock"] is False
+
+        customer = await world.login("cust_a")
+        run_body = await solar_run(customer)
+        assert run_body["config_source"] == "organisation"
+        assert {w["key"]: w["weight"] for w in run_body["weights"]} == PRICE_FIRST
+
+        # back to the defaults: nothing custom is stored, runs say "default" again
+        reset = await admin.put(
+            SETTINGS,
+            json={"weights": {"solar": rules.SOLAR_WEIGHTS}, "exclude_out_of_stock": True},
+        )
+        assert reset.status_code == 200
+        assert (await solar_run(customer))["config_source"] == "default"
+        # earlier runs keep the weights they used
+        again = (await customer.get(f"{BASE}/runs/{run_body['id']}")).json()
+        assert {w["key"]: w["weight"] for w in again["weights"]} == PRICE_FIRST
+
+    async def test_invalid_weights_are_refused(self, world: World) -> None:
+        admin = await world.login("admin")
+        for weights, field in (
+            ({"solar": {**PRICE_FIRST, "budget": 0.9}}, "weights.solar"),
+            ({"solar": {"capacity": 1.0}}, "weights.solar"),
+            ({"garden": {"x": 1.0}}, "weights.garden"),
+        ):
+            response = await admin.put(
+                SETTINGS, json={"weights": weights, "exclude_out_of_stock": True}
+            )
+            assert response.status_code == 422, weights
+            assert [e["field"] for e in response.json()["errors"]] == [field]
+
+    async def test_only_catalogue_managers(self, world: World) -> None:
+        for who in ("sales", "tech", "cust_a"):
+            client = await world.login(who)
+            assert (await client.get(SETTINGS)).status_code == 403
+            refused = await client.put(SETTINGS, json={"weights": {}, "exclude_out_of_stock": True})
+            assert refused.status_code == 403

@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, CalendarClock, CircleCheck, MapPin, Phone, Play, RotateCcw, Truck } from "lucide-react";
+import {
+  Ban,
+  CalendarClock,
+  CircleCheck,
+  MapPin,
+  Phone,
+  Play,
+  RotateCcw,
+  Truck,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/domain/status-badge";
@@ -20,7 +29,12 @@ import { formatDate, formatDateTime, formatWindow } from "@/lib/format";
 import { useAsync } from "@/lib/use-async";
 
 import { visitsApi, type VisitAction, type VisitDetail } from "../api";
-import { completionProblems, hasCompletionProblems, toCompletionInput, type CompletionProblems } from "../query";
+import {
+  completionProblems,
+  hasCompletionProblems,
+  toCompletionInput,
+  type CompletionProblems,
+} from "../query";
 import { ScheduleDialog } from "./schedule-dialog";
 
 const KIND_LABELS: Record<VisitDetail["type"], string> = {
@@ -42,7 +56,8 @@ export function JobDetailPage({ id }: { id: string }) {
     { label: visit.data?.appointment_number ?? "Job" },
   ];
   if (visit.status === "error" && !visit.data) {
-    const notFound = visit.error instanceof ApiError && (visit.error.status === 404 || visit.error.status === 403);
+    const notFound =
+      visit.error instanceof ApiError && (visit.error.status === 404 || visit.error.status === 403);
     return (
       <>
         <PageHeader title={notFound ? "Job not found" : "Job"} breadcrumbs={crumbs} />
@@ -111,7 +126,11 @@ function JobView({
     <>
       <PageHeader
         title={v.appointment_number}
-        breadcrumbs={isCustomer ? [{ label: "Dashboard", href: "/app" }, { label: v.appointment_number }] : crumbs}
+        breadcrumbs={
+          isCustomer
+            ? [{ label: "Dashboard", href: "/app" }, { label: v.appointment_number }]
+            : crumbs
+        }
         meta={<StatusBadge status={v.status} />}
         description={`${KIND_LABELS[v.type]} · ${formatWindow(v.scheduled_start, v.scheduled_end)}`}
         actions={
@@ -129,13 +148,25 @@ function JobView({
               </Button>
             ) : null}
             {has("en_route") ? (
-              <Button variant="outline" disabled={busy} onClick={() => step(() => visitsApi.enRoute(v.id), "The customer has been told you are on the way.")}>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  step(
+                    () => visitsApi.enRoute(v.id),
+                    "The customer has been told you are on the way.",
+                  )
+                }
+              >
                 <Truck aria-hidden />
                 On my way
               </Button>
             ) : null}
             {has("start") ? (
-              <Button disabled={busy} onClick={() => step(() => visitsApi.start(v.id), "Job started")}>
+              <Button
+                disabled={busy}
+                onClick={() => step(() => visitsApi.start(v.id), "Job started")}
+              >
                 <Play aria-hidden />
                 Start job
               </Button>
@@ -161,43 +192,54 @@ function JobView({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-6">
           {v.type !== "installation" ? (
-            <section aria-labelledby="about-heading" className="rounded-lg border bg-card p-5 text-sm">
+            <section
+              aria-labelledby="about-heading"
+              className="rounded-lg border bg-card p-5 text-sm"
+            >
               <h2 id="about-heading" className="text-sm font-semibold">
                 {v.type === "service" ? "The problem" : "Maintenance task"}
               </h2>
               <p className="mt-2 font-medium">{v.about ?? "—"}</p>
               {v.product_name ? <p className="text-muted-foreground">{v.product_name}</p> : null}
               {v.ticket_id ? (
-                <Link href={`/app/tickets/${v.ticket_id}`} className="mt-2 inline-block text-xs hover:text-primary hover:underline">
+                <Link
+                  href={`/app/tickets/${v.ticket_id}`}
+                  className="mt-2 inline-block text-xs hover:text-primary hover:underline"
+                >
                   Open ticket {v.ticket_number}
                 </Link>
               ) : null}
             </section>
           ) : null}
           {v.type === "installation" ? (
-          <section aria-labelledby="items-heading" className="rounded-lg border bg-card">
-            <h2 id="items-heading" className="border-b px-5 py-3 text-sm font-semibold">
-              What to install
-            </h2>
-            {v.items.length === 0 ? (
-              <p className="px-5 py-4 text-sm text-muted-foreground">No items.</p>
-            ) : (
-              <ul className="divide-y">
-                {v.items.map((item) => (
-                  <li key={item.line_no} className="flex items-start justify-between gap-3 px-5 py-3 text-sm">
-                    <div className="min-w-0">
-                      <p className="font-medium">{item.description}</p>
-                      <p className="font-mono text-xs text-muted-foreground">{item.sku}</p>
-                    </div>
-                    <p className="shrink-0 text-right tabular">
-                      × {trim(item.quantity)}
-                      {!item.stocked ? <span className="block text-xs text-muted-foreground">service</span> : null}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+            <section aria-labelledby="items-heading" className="rounded-lg border bg-card">
+              <h2 id="items-heading" className="border-b px-5 py-3 text-sm font-semibold">
+                What to install
+              </h2>
+              {v.items.length === 0 ? (
+                <p className="px-5 py-4 text-sm text-muted-foreground">No items.</p>
+              ) : (
+                <ul className="divide-y">
+                  {v.items.map((item) => (
+                    <li
+                      key={item.line_no}
+                      className="flex items-start justify-between gap-3 px-5 py-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium">{item.description}</p>
+                        <p className="font-mono text-xs text-muted-foreground">{item.sku}</p>
+                      </div>
+                      <p className="tabular shrink-0 text-right">
+                        × {trim(item.quantity)}
+                        {!item.stocked ? (
+                          <span className="block text-xs text-muted-foreground">service</span>
+                        ) : null}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           ) : null}
 
           {v.assets.length > 0 ? (
@@ -207,21 +249,31 @@ function JobView({
               </h2>
               <ul className="divide-y">
                 {v.assets.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                  <li
+                    key={a.id}
+                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+                  >
                     <div className="min-w-0">
                       {user.role !== "technician" ? (
-                        <Link href={`/app/assets/${a.id}`} className="font-medium hover:text-primary hover:underline">
+                        <Link
+                          href={`/app/assets/${a.id}`}
+                          className="font-medium hover:text-primary hover:underline"
+                        >
                           {a.product_name}
                         </Link>
                       ) : (
                         <p className="font-medium">{a.product_name}</p>
                       )}
                       <p className="font-mono text-xs text-muted-foreground">
-                        {a.serial_numbers.length > 0 ? a.serial_numbers.join(", ") : "No serial number recorded"}
+                        {a.serial_numbers.length > 0
+                          ? a.serial_numbers.join(", ")
+                          : "No serial number recorded"}
                       </p>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {a.warranty_ends_on ? `Warranty until ${formatDate(a.warranty_ends_on)}` : "No warranty"}
+                      {a.warranty_ends_on
+                        ? `Warranty until ${formatDate(a.warranty_ends_on)}`
+                        : "No warranty"}
                     </p>
                   </li>
                 ))}
@@ -257,7 +309,10 @@ function JobView({
         </div>
 
         <aside className="space-y-6">
-          <section aria-labelledby="where-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <section
+            aria-labelledby="where-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="where-heading" className="text-sm font-semibold">
               Where
             </h2>
@@ -290,13 +345,18 @@ function JobView({
               {v.technicians.map((t) => (
                 <li key={t.id} className="flex justify-between gap-2">
                   <span>{t.full_name}</span>
-                  {t.phone ? <span className="font-mono text-xs text-muted-foreground">{t.phone}</span> : null}
+                  {t.phone ? (
+                    <span className="font-mono text-xs text-muted-foreground">{t.phone}</span>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </section>
           {v.instructions ? (
-            <section aria-labelledby="notes-heading" className="rounded-lg border bg-card p-5 text-sm">
+            <section
+              aria-labelledby="notes-heading"
+              className="rounded-lg border bg-card p-5 text-sm"
+            >
               <h2 id="notes-heading" className="text-sm font-semibold">
                 Notes for the crew
               </h2>
@@ -313,15 +373,22 @@ function JobView({
                   {user.role === "technician" ? (
                     <span className="font-mono">{v.order_number}</span>
                   ) : (
-                    <Link href={`/app/orders/${v.order_id}`} className="font-mono hover:text-primary hover:underline">
+                    <Link
+                      href={`/app/orders/${v.order_id}`}
+                      className="font-mono hover:text-primary hover:underline"
+                    >
                       {v.order_number}
                     </Link>
                   )}
                 </Fact>
               ) : null}
               {v.started_at ? <Fact label="Started">{formatDateTime(v.started_at)}</Fact> : null}
-              {v.completed_at ? <Fact label="Completed">{formatDateTime(v.completed_at)}</Fact> : null}
-              {!isCustomer && v.created_by_name ? <Fact label="Booked by">{v.created_by_name}</Fact> : null}
+              {v.completed_at ? (
+                <Fact label="Completed">{formatDateTime(v.completed_at)}</Fact>
+              ) : null}
+              {!isCustomer && v.created_by_name ? (
+                <Fact label="Booked by">{v.created_by_name}</Fact>
+              ) : null}
             </dl>
           </section>
         </aside>
@@ -333,7 +400,10 @@ function JobView({
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            toast.success("Installation complete", "Stock issued and the products are registered to the customer.");
+            toast.success(
+              "Installation complete",
+              "Stock issued and the products are registered to the customer.",
+            );
             onChanged();
           }}
         />
@@ -412,7 +482,15 @@ function VisitNotice({ visit: v }: { visit: VisitDetail }) {
   return null;
 }
 
-function CompleteDialog({ visit, onClose, onDone }: { visit: VisitDetail; onClose: () => void; onDone: () => void }) {
+function CompleteDialog({
+  visit,
+  onClose,
+  onDone,
+}: {
+  visit: VisitDetail;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const labels = visit.checklist.map((c) => c.label);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [serials, setSerials] = useState<Record<number, string>>({});
@@ -420,7 +498,11 @@ function CompleteDialog({ visit, onClose, onDone }: { visit: VisitDetail; onClos
   const [problems, setProblems] = useState<CompletionProblems>({ serials: {} });
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const lines = visit.items.map((i) => ({ line_no: i.line_no, units: i.units, stocked: i.stocked }));
+  const lines = visit.items.map((i) => ({
+    line_no: i.line_no,
+    units: i.units,
+    stocked: i.stocked,
+  }));
   const stocked = visit.items.filter((i) => i.stocked);
 
   const save = async () => {
@@ -430,7 +512,10 @@ function CompleteDialog({ visit, onClose, onDone }: { visit: VisitDetail; onClos
     if (hasCompletionProblems(found)) return;
     setSaving(true);
     try {
-      await visitsApi.complete(visit.id, toCompletionInput(visit.version, labels, checked, lines, serials, notes));
+      await visitsApi.complete(
+        visit.id,
+        toCompletionInput(visit.version, labels, checked, lines, serials, notes),
+      );
       onDone();
     } catch (error) {
       setSaving(false);
@@ -466,7 +551,10 @@ function CompleteDialog({ visit, onClose, onDone }: { visit: VisitDetail; onClos
         </>
       }
     >
-      <fieldset className="space-y-2" aria-describedby={problems.checklist ? "checklist-error" : undefined}>
+      <fieldset
+        className="space-y-2"
+        aria-describedby={problems.checklist ? "checklist-error" : undefined}
+      >
         <legend className="text-sm font-medium">Checklist</legend>
         {labels.map((label, index) => {
           const id = `step-${index}`;
@@ -517,7 +605,13 @@ function CompleteDialog({ visit, onClose, onDone }: { visit: VisitDetail; onClos
 
       <FormField label="Notes" hint="Anything the office or the next technician should know.">
         {(control) => (
-          <Textarea {...control} rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Textarea
+            {...control}
+            rows={2}
+            maxLength={2000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         )}
       </FormField>
 

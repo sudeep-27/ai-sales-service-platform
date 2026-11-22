@@ -24,7 +24,13 @@ export interface JobsQuery {
   pageSize: number;
 }
 
-export const DEFAULT_JOBS_QUERY: JobsQuery = { view: "open", q: "", technician: "", page: 1, pageSize: 20 };
+export const DEFAULT_JOBS_QUERY: JobsQuery = {
+  view: "open",
+  q: "",
+  technician: "",
+  page: 1,
+  pageSize: 20,
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -127,7 +133,11 @@ const CLOCK_TOLERANCE_MS = 5 * 60_000;
 const MAX_CREW = 5;
 
 /** The visit window as ISO timestamps; the inputs are read as Indian Standard Time. */
-export function toWindow(date: string, time: string, durationMinutes: number): { start: string; end: string } | null {
+export function toWindow(
+  date: string,
+  time: string,
+  durationMinutes: number,
+): { start: string; end: string } | null {
   if (!DATE.test(date) || !TIME.test(time)) return null;
   const start = new Date(`${date}T${time}:00+05:30`);
   if (Number.isNaN(start.getTime())) return null;
@@ -146,7 +156,10 @@ const istTime = new Intl.DateTimeFormat("en-GB", {
 const istDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 
 /** Pre-fill the form from an existing visit (for rescheduling). */
-export function formFromWindow(start: string, end: string): Pick<ScheduleFormValues, "date" | "time" | "durationMinutes"> {
+export function formFromWindow(
+  start: string,
+  end: string,
+): Pick<ScheduleFormValues, "date" | "time" | "durationMinutes"> {
   const from = new Date(start);
   const minutes = Math.round((new Date(end).getTime() - from.getTime()) / 60_000);
   return { date: istDate.format(from), time: istTime.format(from), durationMinutes: minutes };
@@ -167,7 +180,8 @@ export function validateSchedule(
   if (!DURATION_OPTIONS.some((d) => d.minutes === values.durationMinutes))
     errors.durationMinutes = "Choose how long the visit takes.";
   if (values.technicianIds.length === 0) errors.technicianIds = "Choose at least one technician.";
-  else if (values.technicianIds.length > MAX_CREW) errors.technicianIds = `At most ${MAX_CREW} technicians per visit.`;
+  else if (values.technicianIds.length > MAX_CREW)
+    errors.technicianIds = `At most ${MAX_CREW} technicians per visit.`;
   if (mode === "book") {
     const address = values.siteAddress.trim();
     if (address.length === 0 && !addressRequired) {
@@ -175,8 +189,10 @@ export function validateSchedule(
     } else if (address.length < 5) errors.siteAddress = "Enter the address of the visit.";
     else if (address.length > 300) errors.siteAddress = "Keep the address under 300 characters.";
     const phone = values.contactPhone.replace(/[\s()-]/g, "");
-    if (phone && !INDIAN_MOBILE.test(phone)) errors.contactPhone = "Enter a 10-digit Indian mobile number.";
-    if (values.instructions.trim().length > 1000) errors.instructions = "Keep instructions under 1000 characters.";
+    if (phone && !INDIAN_MOBILE.test(phone))
+      errors.contactPhone = "Enter a 10-digit Indian mobile number.";
+    if (values.instructions.trim().length > 1000)
+      errors.instructions = "Keep instructions under 1000 characters.";
   }
   return errors;
 }
@@ -210,11 +226,13 @@ export function completionProblems(
 ): CompletionProblems {
   const problems: CompletionProblems = { serials: {} };
   if (!labels.every((label) => checked[label]))
-    problems.checklist = "Tick every step. If something could not be finished, use “Needs another visit” instead.";
+    problems.checklist =
+      "Tick every step. If something could not be finished, use “Needs another visit” instead.";
   for (const line of lines) {
     if (!line.stocked) continue;
     const serials = parseSerials(serialText[line.line_no] ?? "");
-    if (serials.length > line.units) problems.serials[line.line_no] = `This line has only ${line.units} unit(s).`;
+    if (serials.length > line.units)
+      problems.serials[line.line_no] = `This line has only ${line.units} unit(s).`;
     else if (new Set(serials.map((s) => s.toUpperCase())).size !== serials.length)
       problems.serials[line.line_no] = "The same serial number is entered twice.";
   }
@@ -244,7 +262,10 @@ export function toCompletionInput(
     notes: notes.trim() || null,
     serials: lines
       .filter((line) => line.stocked)
-      .map((line) => ({ line_no: line.line_no, serial_numbers: parseSerials(serialText[line.line_no] ?? "") }))
+      .map((line) => ({
+        line_no: line.line_no,
+        serial_numbers: parseSerials(serialText[line.line_no] ?? ""),
+      }))
       .filter((entry) => entry.serial_numbers.length > 0),
   };
 }
@@ -298,5 +319,9 @@ export function toAssetApiParams(query: AssetQuery): URLSearchParams {
 
 /** Badge status for a warranty state (colours live in StatusBadge). */
 export function warrantyBadge(state: "active" | "expired" | "none"): string {
-  return state === "active" ? "under_warranty" : state === "expired" ? "warranty_expired" : "no_warranty";
+  return state === "active"
+    ? "under_warranty"
+    : state === "expired"
+      ? "warranty_expired"
+      : "no_warranty";
 }

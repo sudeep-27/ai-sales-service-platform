@@ -23,9 +23,12 @@ export function validateLogin(input: LoginInput): LoginErrors {
 export function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "INVALID_CREDENTIALS") return "Incorrect email or password.";
-    if (error.status === 429) return error.detail ?? "Too many sign-in attempts. Please wait and try again.";
-    if (error.code === "NETWORK_ERROR") return "Could not reach the server. Check your connection and try again.";
-    if (error.code === "CSRF_FAILED") return "Your browser blocked this request. Reload the page and try again.";
+    if (error.status === 429)
+      return error.detail ?? "Too many sign-in attempts. Please wait and try again.";
+    if (error.code === "NETWORK_ERROR")
+      return "Could not reach the server. Check your connection and try again.";
+    if (error.code === "CSRF_FAILED")
+      return "Your browser blocked this request. Reload the page and try again.";
     if (error.status >= 500) return "The server had a problem. Please try again in a moment.";
     return error.detail ?? error.title;
   }

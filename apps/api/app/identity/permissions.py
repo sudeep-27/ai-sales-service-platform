@@ -44,6 +44,10 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(
         "ticket:work",
         "recommendation:run",
         "report:read",
+        "assistant:use",
+        "knowledge:manage",
+        "feedback:submit",
+        "feedback:read",
     }
 )
 
@@ -72,12 +76,21 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "ticket:create",
             # run recommendations with customers (runs they made or on leads they can see)
             "recommendation:run",
+            "assistant:use",
+            "feedback:read",
         }
     ),
     # Technicians see stock and the visits they are on (customer name, address and what to
     # install, never prices); no quotation, order or payment access.
     RoleName.TECHNICIAN: frozenset(
-        {"inventory:read", "appointment:read", "appointment:work", "ticket:read", "ticket:work"}
+        {
+            "inventory:read",
+            "appointment:read",
+            "appointment:work",
+            "ticket:read",
+            "ticket:work",
+            "assistant:use",
+        }
     ),
     # Customers act on their own records only (enforced by record-level policies).
     RoleName.CUSTOMER: frozenset(
@@ -90,6 +103,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "ticket:read",
             "ticket:create",
             "recommendation:run",
+            "assistant:use",
+            "feedback:submit",
         }
     ),
 }

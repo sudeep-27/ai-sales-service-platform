@@ -45,7 +45,8 @@ SAFETY_PATTERNS: Final[tuple[tuple[str, str], ...]] = (
     ("smoke", r"\bsmok(e|ing|y)\b"),
     (
         "burning smell",
-        r"\b(burning|burnt|burned)\s+(smell|odou?r|plastic)\b|\bsmells?\s+(of\s+)?burn",
+        r"\b(burning|burnt|burned)\s+(smell|odou?r|plastic)\b|\bsmells?\s+(of\s+)?burn"
+        r"|\bsmell\w*\b[^.]{0,30}\bburn(ing|t|ed)?\b",
     ),
     ("fire", r"\b(fire|flames?|caught\s+fire)\b"),
     (
@@ -254,3 +255,58 @@ def apply_safety_rule(suggestion: Suggestion, text: str) -> Suggestion:
         source=suggestion.source,
         notes=(*suggestion.notes, "Safety words found; the safety rule set this to critical."),
     )
+
+
+#: Display names used in explanations (the web app has its own copy for labels).
+CATEGORY_NAMES: Final[dict[str, str]] = {
+    "not_working": "Not working",
+    "safety": "Safety",
+    "leak": "Leak",
+    "performance": "Performance",
+    "noise": "Noise",
+    "damage": "Damage",
+    "installation_issue": "Installation issue",
+    "maintenance_request": "Maintenance request",
+    "other": "Other",
+}
+PRIORITY_NAMES: Final[dict[str, str]] = {
+    "p1": "P1 (urgent)",
+    "p2": "P2 (high)",
+    "p3": "P3 (normal)",
+    "p4": "P4 (low)",
+}
+
+
+def explain_priority(
+    *,
+    source: str,
+    category: str,
+    urgency: str,
+    symptoms: tuple[str, ...] | list[str],
+    safety_found: tuple[str, ...] | list[str],
+) -> str:
+    """Why this priority was suggested, from what the suggestion actually contains (the
+    words found, the category's urgency, the safety rule); never invented reasons."""
+    priority = PRIORITY_NAMES[URGENCY_PRIORITY[urgency]]
+    name = CATEGORY_NAMES.get(category, category)
+    if safety_found:
+        words = ", ".join(f"“{w}”" for w in safety_found[:4])
+        return (
+            f"{priority} because the complaint mentions {words}. Possible safety hazards are "
+            "always urgent, whatever else the complaint says."
+        )
+    found = [s for s in symptoms if s][:3]
+    evidence = f" (symptoms: {', '.join(f'“{s}”' for s in found)})" if found else ""
+    who = "The AI model classed" if source == "llm" else "The keyword rules classed"
+    if category == "other" and source != "llm" and not found:
+        return (
+            f"{priority}: no known symptom words were found, so the normal priority is kept. "
+            "A person should read the complaint."
+        )
+    standard = CATEGORY_URGENCY.get(category)
+    tail = (
+        f" {name} complaints are {standard} urgency, which means {priority}."
+        if standard == urgency
+        else f" It judged the urgency {urgency}, which means {priority}."
+    )
+    return f"{who} this as {name}{evidence}.{tail}"

@@ -18,8 +18,10 @@ from app.support.schemas import (
     PartRequest,
     ReasonRequest,
     ResolveRequest,
+    TicketBrief,
     TicketCreate,
     TicketDetail,
+    TicketGuidance,
     TicketListItem,
     TicketSort,
     TicketStatusFilter,
@@ -227,3 +229,22 @@ async def apply_triage(
     """Admins: take the current suggestion's category and priority (the deadline follows the
     new priority) · `NO_TRIAGE`, `NO_CHANGE`, `VERSION_CONFLICT`, `TICKET_CLOSED`"""
     return await service.apply_triage(session, principal, ticket_id, payload)
+
+
+@router.get("/tickets/{ticket_id}/guidance", response_model=TicketGuidance)
+async def ticket_guidance(
+    ticket_id: uuid.UUID, principal: TicketReader, session: SessionDep
+) -> TicketGuidance:
+    """Approved troubleshooting passages for the ticket. Customers get customer-safe steps
+    only (for a possible hazard: the safety notice, never repair steps); technicians and
+    admins also the technical checks."""
+    return await service.guidance(session, principal, ticket_id)
+
+
+@router.get("/tickets/{ticket_id}/brief", response_model=TicketBrief)
+async def ticket_brief(
+    ticket_id: uuid.UUID, principal: TicketReader, session: SessionDep
+) -> TicketBrief:
+    """Technician-facing summary from the records and approved documents (staff only;
+    built without AI)."""
+    return await service.technician_brief(session, principal, ticket_id)

@@ -5,6 +5,7 @@ All configuration lives here. Nothing else reads `os.environ` directly.
 
 from __future__ import annotations
 
+import os
 from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Literal, Self
@@ -50,9 +51,16 @@ def normalize_database_url(url: str) -> str:
     return urlunsplit((scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
+def settings_env_file() -> str | None:
+    name = os.environ.get("VOLTLINE_ENV_FILE", ".env").strip()
+    return None if name.lower() == "none" else name
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        # VOLTLINE_ENV_FILE=none ignores apps/api/.env (the end-to-end test server sets every
+        # value itself, so nothing from the development .env, such as the Neon URL, leaks in).
+        env_file=settings_env_file(),
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -113,9 +121,25 @@ class Settings(BaseSettings):
         default="claude-haiku-5-5",
         description="Must support forcing a tool call (Haiku does; see ADR-033).",
     )
+    anthropic_base_url: str = Field(
+        default="https://api.anthropic.com",
+        description="Messages API host. Changed only by the end-to-end tests, which point it "
+        "at an address that never answers to prove AI failure does not block workflows.",
+    )
     llm_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     #: Tokens per organisation per calendar month across AI features; beyond it, fallbacks.
     llm_monthly_token_budget: int = Field(default=200_000, ge=0)
+
+    # --- sales assistant (docs/AI_DESIGN.md §B; without a provider it runs in search mode)
+    assistant_ai_enabled: bool = True
+    assistant_call_timeout_seconds: float = Field(default=20.0, gt=0, le=60)
+    assistant_total_timeout_seconds: float = Field(default=45.0, gt=0, le=120)
+    assistant_max_tool_rounds: int = Field(default=5, ge=1, le=10)
+    assistant_max_output_tokens: int = Field(default=800, ge=100, le=4000)
+    assistant_messages_per_window: int = Field(default=20, ge=1)
+    assistant_window_seconds: int = Field(default=600, ge=1)
+    assistant_max_messages_per_conversation: int = Field(default=50, ge=1)
+    assistant_action_ttl_minutes: int = Field(default=30, ge=1, le=24 * 60)
 
     @field_validator("database_url", "database_url_migrations", mode="after")
     @classmethod
@@ -155,6 +179,8 @@ class Settings(BaseSettings):
                 )
             if not self.rate_limit_enabled:
                 raise ValueError("Rate limiting cannot be disabled in production")
+            if not self.anthropic_base_url.startswith("https://"):
+                raise ValueError("ANTHROPIC_BASE_URL must use https:// in production")
         if self.llm_provider == "anthropic" and not self.has_llm_key:
             raise ValueError("LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY")
         return self

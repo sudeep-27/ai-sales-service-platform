@@ -39,9 +39,15 @@ export function MyTicketsCard() {
       ) : (
         <ul className="divide-y">
           {tickets.data.items.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+            <li
+              key={t.id}
+              className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+            >
               <div className="min-w-0">
-                <Link href={`/app/tickets/${t.id}`} className="font-medium hover:text-primary hover:underline">
+                <Link
+                  href={`/app/tickets/${t.id}`}
+                  className="font-medium hover:text-primary hover:underline"
+                >
                   {t.subject}
                 </Link>
                 <p className="text-xs text-muted-foreground">

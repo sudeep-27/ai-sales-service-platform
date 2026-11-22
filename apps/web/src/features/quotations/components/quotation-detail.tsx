@@ -3,7 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Copy, FileText, Pencil, Printer, Send, ShieldCheck, Undo2, CircleX } from "lucide-react";
+import {
+  CircleCheck,
+  Copy,
+  FileText,
+  Pencil,
+  Printer,
+  Send,
+  ShieldCheck,
+  Undo2,
+  CircleX,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/domain/status-badge";
@@ -47,7 +57,10 @@ export function QuotationDetailPage({ id }: { id: string }) {
     const notFound = quotation.error instanceof ApiError && quotation.error.status === 404;
     return (
       <>
-        <PageHeader title={notFound ? "Quotation not found" : "Quotation"} breadcrumbs={crumbs("Quotation")} />
+        <PageHeader
+          title={notFound ? "Quotation not found" : "Quotation"}
+          breadcrumbs={crumbs("Quotation")}
+        />
         {notFound ? (
           <EmptyState
             title="This quotation is not available"
@@ -77,7 +90,13 @@ export function QuotationDetailPage({ id }: { id: string }) {
 
 type DialogKind = "send" | "accept" | "reject" | null;
 
-function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail; onChanged: () => void }) {
+function QuotationView({
+  quotation: q,
+  onChanged,
+}: {
+  quotation: QuotationDetail;
+  onChanged: () => void;
+}) {
   const { user } = useSession();
   const router = useRouter();
   const toast = useToast();
@@ -89,7 +108,12 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
   const shownStatus = displayStatus(q.status, q.is_expired);
   const latest = q.revisions.at(-1);
 
-  const run = async (action: QuotationAction, call: () => Promise<unknown>, success: string, detail?: string) => {
+  const run = async (
+    action: QuotationAction,
+    call: () => Promise<unknown>,
+    success: string,
+    detail?: string,
+  ) => {
     setBusy(action);
     try {
       const result = await call();
@@ -190,7 +214,9 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
             {has("approve") ? (
               <Button
                 disabled={busy !== null}
-                onClick={() => run("approve", () => quotationsApi.approve(q.id), "Discount approved")}
+                onClick={() =>
+                  run("approve", () => quotationsApi.approve(q.id), "Discount approved")
+                }
               >
                 <ShieldCheck aria-hidden />
                 Approve discount
@@ -203,7 +229,11 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
               </Button>
             ) : null}
             {has("reject") ? (
-              <Button variant="outline" disabled={busy !== null} onClick={() => setDialog("reject")}>
+              <Button
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() => setDialog("reject")}
+              >
                 <CircleX aria-hidden />
                 {isCustomer ? "Decline" : "Record rejection"}
               </Button>
@@ -231,12 +261,24 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
                 <caption className="sr-only">Quotation lines</caption>
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
-                    <th scope="col" className="px-5 py-2 font-medium">Product</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-medium">Qty</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-medium">Unit price</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-medium">Discount</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-medium">Tax</th>
-                    <th scope="col" className="py-2 pr-5 text-right font-medium">Amount</th>
+                    <th scope="col" className="px-5 py-2 font-medium">
+                      Product
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Qty
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Unit price
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Discount
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Tax
+                    </th>
+                    <th scope="col" className="py-2 pr-5 text-right font-medium">
+                      Amount
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -244,25 +286,35 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
                     <tr key={item.line_no} className="border-b align-top last:border-b-0">
                       <td className="px-5 py-2">
                         <p className="font-medium">{item.description_snapshot}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{item.sku_snapshot}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {item.sku_snapshot}
+                        </p>
                       </td>
-                      <td className="py-2 pr-3 text-right tabular">{trimDecimal(item.quantity)}</td>
-                      <td className="py-2 pr-3 text-right tabular">{formatMoney(item.unit_price, EXACT)}</td>
-                      <td className="py-2 pr-3 text-right tabular">
+                      <td className="tabular py-2 pr-3 text-right">{trimDecimal(item.quantity)}</td>
+                      <td className="tabular py-2 pr-3 text-right">
+                        {formatMoney(item.unit_price, EXACT)}
+                      </td>
+                      <td className="tabular py-2 pr-3 text-right">
                         {item.discount_amount === "0.00" ? (
                           "—"
                         ) : (
                           <>
                             −{formatMoney(item.discount_amount, EXACT)}
-                            <span className="block text-xs text-muted-foreground">{trimDecimal(item.discount_percent)}%</span>
+                            <span className="block text-xs text-muted-foreground">
+                              {trimDecimal(item.discount_percent)}%
+                            </span>
                           </>
                         )}
                       </td>
-                      <td className="py-2 pr-3 text-right tabular">
+                      <td className="tabular py-2 pr-3 text-right">
                         {formatMoney(item.tax_amount, EXACT)}
-                        <span className="block text-xs text-muted-foreground">{trimDecimal(item.tax_rate)}%</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {trimDecimal(item.tax_rate)}%
+                        </span>
                       </td>
-                      <td className="py-2 pr-5 text-right font-medium tabular">{formatMoney(item.line_total, EXACT)}</td>
+                      <td className="tabular py-2 pr-5 text-right font-medium">
+                        {formatMoney(item.line_total, EXACT)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -270,7 +322,9 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
             </div>
             <dl className="ml-auto max-w-xs space-y-1.5 border-t px-5 py-4 text-sm">
               <Row label="Subtotal" value={formatMoney(q.subtotal, EXACT)} />
-              {q.discount_total !== "0.00" ? <Row label="Discount" value={`−${formatMoney(q.discount_total, EXACT)}`} /> : null}
+              {q.discount_total !== "0.00" ? (
+                <Row label="Discount" value={`−${formatMoney(q.discount_total, EXACT)}`} />
+              ) : null}
               <Row label="Tax (GST)" value={formatMoney(q.tax_total, EXACT)} />
               <div className="flex justify-between border-t pt-2 text-base font-semibold">
                 <dt>Total</dt>
@@ -290,7 +344,10 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
         </div>
 
         <aside className="space-y-6">
-          <section aria-labelledby="customer-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <section
+            aria-labelledby="customer-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="customer-heading" className="text-sm font-semibold">
               Customer
             </h2>
@@ -298,7 +355,9 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
             {q.customer.company_name ? <p>{q.customer.company_name}</p> : null}
             {q.customer.phone ? <p className="font-mono text-xs">{q.customer.phone}</p> : null}
             {q.customer.email ? <p className="text-xs break-all">{q.customer.email}</p> : null}
-            {q.customer.gstin ? <p className="text-xs text-muted-foreground">GSTIN {q.customer.gstin}</p> : null}
+            {q.customer.gstin ? (
+              <p className="text-xs text-muted-foreground">GSTIN {q.customer.gstin}</p>
+            ) : null}
           </section>
 
           <section aria-labelledby="facts-heading" className="rounded-lg border bg-card p-5">
@@ -314,8 +373,21 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
               {q.decided_at ? <Fact label="Decided">{formatDateTime(q.decided_at)}</Fact> : null}
               {!isCustomer && q.lead_id ? (
                 <Fact label="Lead">
-                  <Link href={`/app/leads/${q.lead_id}`} className="font-mono hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/leads/${q.lead_id}`}
+                    className="font-mono hover:text-primary hover:underline"
+                  >
                     {q.lead_number ?? "Open lead"}
+                  </Link>
+                </Fact>
+              ) : null}
+              {q.recommendation_run_id ? (
+                <Fact label="Prepared from">
+                  <Link
+                    href={`/app/recommend/runs/${q.recommendation_run_id}`}
+                    className="hover:text-primary hover:underline"
+                  >
+                    a recommendation
                   </Link>
                 </Fact>
               ) : null}
@@ -326,7 +398,10 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
               ) : null}
               {q.order_id ? (
                 <Fact label="Order">
-                  <Link href={`/app/orders/${q.order_id}`} className="font-mono hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/orders/${q.order_id}`}
+                    className="font-mono hover:text-primary hover:underline"
+                  >
                     {q.order_number}
                   </Link>
                 </Fact>
@@ -346,12 +421,15 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
                     {r.id === q.id ? (
                       <span className="font-medium">Revision {r.revision} (this one)</span>
                     ) : (
-                      <Link href={`/app/quotations/${r.id}`} className="hover:text-primary hover:underline">
+                      <Link
+                        href={`/app/quotations/${r.id}`}
+                        className="hover:text-primary hover:underline"
+                      >
                         Revision {r.revision}
                       </Link>
                     )}
                     <span className="flex items-center gap-2">
-                      <span className="text-xs tabular">{formatMoney(r.grand_total, EXACT)}</span>
+                      <span className="tabular text-xs">{formatMoney(r.grand_total, EXACT)}</span>
                       <StatusBadge status={displayStatus(r.status, r.is_expired)} />
                     </span>
                   </li>
@@ -394,7 +472,9 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
             {q.customer.email ? " and is emailed a link" : ""}.
           </li>
           <li>It is valid until {formatDate(q.valid_until)}.</li>
-          {q.revision > 1 ? <li>The earlier revision is replaced and can no longer be accepted.</li> : null}
+          {q.revision > 1 ? (
+            <li>The earlier revision is replaced and can no longer be accepted.</li>
+          ) : null}
         </ul>
       </Dialog>
 
@@ -437,7 +517,11 @@ function QuotationView({ quotation: q, onChanged }: { quotation: QuotationDetail
         busy={busy === "reject"}
         onOpenChange={(open) => setDialog(open ? "reject" : null)}
         onConfirm={(reason) =>
-          run("reject", () => quotationsApi.reject(q.id, reason), isCustomer ? "Quotation declined" : "Rejection recorded")
+          run(
+            "reject",
+            () => quotationsApi.reject(q.id, reason),
+            isCustomer ? "Quotation declined" : "Rejection recorded",
+          )
         }
       />
     </>
@@ -529,9 +613,20 @@ function RejectDialog({
         </>
       }
     >
-      <FormField label="Reason" required error={error} hint="For example: over budget, chose another brand.">
+      <FormField
+        label="Reason"
+        required
+        error={error}
+        hint="For example: over budget, chose another brand."
+      >
         {(control) => (
-          <Textarea {...control} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea
+            {...control}
+            rows={3}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         )}
       </FormField>
     </Dialog>

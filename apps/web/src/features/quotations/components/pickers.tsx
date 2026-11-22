@@ -59,7 +59,10 @@ function SearchList<T>({
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+        />
         <Input
           id={id}
           type="search"
@@ -128,7 +131,8 @@ export function CustomerPicker({
           <div className="min-w-0 text-sm">
             <p className="font-medium">{value.full_name}</p>
             <p className="text-xs text-muted-foreground">
-              {[value.company_name, value.phone, value.email].filter(Boolean).join(" · ") || "No contact details"}
+              {[value.company_name, value.phone, value.email].filter(Boolean).join(" · ") ||
+                "No contact details"}
             </p>
           </div>
           {locked ? null : (
@@ -173,9 +177,19 @@ export function CustomerPicker({
   );
 }
 
-export function ProductPicker({ onPick, disabled }: { onPick: (product: ProductListItem) => void; disabled: boolean }) {
+export function ProductPicker({
+  onPick,
+  disabled,
+}: {
+  onPick: (product: ProductListItem) => void;
+  disabled: boolean;
+}) {
   if (disabled) {
-    return <p className="text-sm text-muted-foreground">This quotation already has the maximum number of lines.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">
+        This quotation already has the maximum number of lines.
+      </p>
+    );
   }
   return (
     <SearchList<ProductListItem>
@@ -191,7 +205,9 @@ export function ProductPicker({ onPick, disabled }: { onPick: (product: ProductL
             <span className="block truncate font-medium">{p.name}</span>
             <span className="font-mono text-xs text-muted-foreground">{p.sku}</span>
           </span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular">{formatMoney(p.current_price)} + tax</span>
+          <span className="tabular shrink-0 text-xs text-muted-foreground">
+            {formatMoney(p.current_price)} + tax
+          </span>
         </>
       )}
       onPick={onPick}

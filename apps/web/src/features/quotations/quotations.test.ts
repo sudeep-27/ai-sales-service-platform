@@ -29,7 +29,15 @@ import {
 const UUID = "0190a3c4-7d1e-7a2b-9c3d-4e5f6a7b8c9d";
 
 function line(overrides: Partial<LineDraft> = {}): LineDraft {
-  return { key: "k1", productId: UUID, sku: "SOL-KIT-3KW", name: "3 kW kit", quantity: "1", discountPercent: "", ...overrides };
+  return {
+    key: "k1",
+    productId: UUID,
+    sku: "SOL-KIT-3KW",
+    name: "3 kW kit",
+    quantity: "1",
+    discountPercent: "",
+    ...overrides,
+  };
 }
 
 function form(overrides: Partial<QuotationFormValues> = {}): QuotationFormValues {
@@ -39,16 +47,30 @@ function form(overrides: Partial<QuotationFormValues> = {}): QuotationFormValues
 describe("quotation list query", () => {
   it("parses only valid values from the URL", () => {
     const query = parseQuotationQuery(
-      new URLSearchParams("q=Ravi&status=sent&sort=-grand_total&page=3&customer_id=bad&lead_id=" + UUID),
+      new URLSearchParams(
+        "q=Ravi&status=sent&sort=-grand_total&page=3&customer_id=bad&lead_id=" + UUID,
+      ),
     );
-    expect(query).toMatchObject({ q: "Ravi", status: "sent", sort: "-grand_total", page: 3, customerId: null, leadId: UUID });
+    expect(query).toMatchObject({
+      q: "Ravi",
+      status: "sent",
+      sort: "-grand_total",
+      page: 3,
+      customerId: null,
+      leadId: UUID,
+    });
     const junk = parseQuotationQuery(new URLSearchParams("status=hacked&sort=price;drop&page=-2"));
     expect(junk).toEqual(DEFAULT_QUOTATION_QUERY);
   });
 
   it("keeps URLs short and round-trips", () => {
     expect(serializeQuotationQuery(DEFAULT_QUOTATION_QUERY)).toBe("");
-    const query = { ...DEFAULT_QUOTATION_QUERY, q: " QT-2026 ", status: "expired" as const, page: 2 };
+    const query = {
+      ...DEFAULT_QUOTATION_QUERY,
+      q: " QT-2026 ",
+      status: "expired" as const,
+      page: 2,
+    };
     const url = serializeQuotationQuery(query);
     expect(url).toBe("q=QT-2026&status=expired&page=2");
     expect(parseQuotationQuery(new URLSearchParams(url))).toEqual({ ...query, q: "QT-2026" });
@@ -94,7 +116,10 @@ describe("quotation form", () => {
   });
 
   it("rejects past validity dates and over-long notes", () => {
-    const errors = validateQuotationForm(form({ validUntil: "2026-10-20", notes: "x".repeat(2001) }), today);
+    const errors = validateQuotationForm(
+      form({ validUntil: "2026-10-20", notes: "x".repeat(2001) }),
+      today,
+    );
     expect(errors.validUntil).toMatch(/past/);
     expect(errors.notes).toBeDefined();
     expect(validateQuotationForm(form({ validUntil: today }), today).validUntil).toBeUndefined();
@@ -112,20 +137,32 @@ describe("quotation form", () => {
     expect(discountError("100.01")).toBeDefined();
     expect(discountError("-5")).toBeDefined();
     expect(discountError("5.555")).toBeDefined();
-    const errors = validateQuotationForm(form({ lines: [line({ quantity: "0", discountPercent: "120" })] }), today);
-    expect(errors.lineErrors.k1).toEqual({ quantity: expect.any(String), discountPercent: expect.any(String) });
+    const errors = validateQuotationForm(
+      form({ lines: [line({ quantity: "0", discountPercent: "120" })] }),
+      today,
+    );
+    expect(errors.lineErrors.k1).toEqual({
+      quantity: expect.any(String),
+      discountPercent: expect.any(String),
+    });
   });
 
   it("sends products, quantities and discounts only — never prices", () => {
     const inputs = toLineInputs([line({ quantity: " 2 ", discountPercent: "" })]);
     expect(inputs).toEqual([{ product_id: UUID, quantity: "2", discount_percent: "0" }]);
-    expect(Object.keys(inputs[0] ?? {}).sort()).toEqual(["discount_percent", "product_id", "quantity"]);
+    expect(Object.keys(inputs[0] ?? {}).sort()).toEqual([
+      "discount_percent",
+      "product_id",
+      "quantity",
+    ]);
   });
 
   it("previews only when every line is valid", () => {
     expect(previewableLines([])).toBeNull();
     expect(previewableLines([line(), line({ key: "k2", quantity: "" })])).toBeNull();
-    expect(previewableLines([line()])).toEqual([{ product_id: UUID, quantity: "1", discount_percent: "0" }]);
+    expect(previewableLines([line()])).toEqual([
+      { product_id: UUID, quantity: "1", discount_percent: "0" },
+    ]);
   });
 
   it("adds a product or bumps the quantity of an existing line", () => {
@@ -156,7 +193,12 @@ describe("quotation form", () => {
       line_total: "383320.00",
     };
     const [loaded] = linesFromItems([item]);
-    expect(loaded).toMatchObject({ key: "saved-1", quantity: "2", discountPercent: "7.5", sku: "SOL-KIT-3KW" });
+    expect(loaded).toMatchObject({
+      key: "saved-1",
+      quantity: "2",
+      discountPercent: "7.5",
+      sku: "SOL-KIT-3KW",
+    });
     expect(linesFromItems([{ ...item, discount_percent: "0.00" }])[0]?.discountPercent).toBe("");
     expect(trimDecimal("10")).toBe("10");
     expect(trimDecimal("0.00")).toBe("0");

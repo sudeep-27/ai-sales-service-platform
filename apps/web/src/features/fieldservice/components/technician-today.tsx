@@ -16,7 +16,10 @@ import { DEFAULT_JOBS_QUERY } from "../query";
 /** The technician's dashboard: open jobs, earliest (and any overdue) first. */
 export function TechnicianJobsCard() {
   const today = todayInputValue(useNow());
-  const jobs = useAsync(() => visitsApi.list({ ...DEFAULT_JOBS_QUERY, pageSize: 5 }, today), [today]);
+  const jobs = useAsync(
+    () => visitsApi.list({ ...DEFAULT_JOBS_QUERY, pageSize: 5 }, today),
+    [today],
+  );
 
   return (
     <section aria-labelledby="my-jobs-heading" className="rounded-lg border bg-card">
@@ -38,13 +41,22 @@ export function TechnicianJobsCard() {
           </div>
         )
       ) : jobs.data.items.length === 0 ? (
-        <EmptyState title="No open jobs" description="New jobs appear here as soon as the office books you on a visit." />
+        <EmptyState
+          title="No open jobs"
+          description="New jobs appear here as soon as the office books you on a visit."
+        />
       ) : (
         <ul className="divide-y">
           {jobs.data.items.map((v) => (
-            <li key={v.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+            <li
+              key={v.id}
+              className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+            >
               <div className="min-w-0">
-                <Link href={`/app/jobs/${v.id}`} className="font-medium hover:text-primary hover:underline">
+                <Link
+                  href={`/app/jobs/${v.id}`}
+                  className="font-medium hover:text-primary hover:underline"
+                >
                   {formatWindow(v.scheduled_start, v.scheduled_end)}
                 </Link>
                 <p className="text-xs text-muted-foreground">

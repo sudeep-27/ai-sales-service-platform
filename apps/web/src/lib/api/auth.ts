@@ -6,7 +6,10 @@ export function fetchMe(signal?: AbortSignal): Promise<MeResponse> {
 }
 
 export function login(email: string, password: string): Promise<MeResponse> {
-  return apiRequest<MeResponse>("/api/v1/auth/login", { method: "POST", json: { email, password } });
+  return apiRequest<MeResponse>("/api/v1/auth/login", {
+    method: "POST",
+    json: { email, password },
+  });
 }
 
 export function logout(): Promise<void> {

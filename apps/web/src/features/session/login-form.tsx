@@ -20,6 +20,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
   const signedOut = searchParams.get("signed_out") === "1";
+  const expired = searchParams.get("expired") === "1";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,8 +64,16 @@ export function LoginForm() {
           You have been signed out.
         </p>
       ) : null}
+      {expired && !signedOut && !formError ? (
+        <p role="status" className="rounded-md bg-secondary px-3 py-2 text-sm">
+          Your session has ended. Please sign in again to continue where you left off.
+        </p>
+      ) : null}
       {formError ? (
-        <div role="alert" className="flex items-start gap-2 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger">
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger"
+        >
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{formError}</span>
         </div>

@@ -1,5 +1,12 @@
 import { apiRequest } from "@/lib/api/client";
-import type { MovementType, OffsetPage, StockLevel, StockLocation, StockMovement, StockRow } from "@/lib/api/types";
+import type {
+  MovementType,
+  OffsetPage,
+  StockLevel,
+  StockLocation,
+  StockMovement,
+  StockRow,
+} from "@/lib/api/types";
 
 import type { MovementQuery, StockQuery } from "./query";
 
@@ -15,11 +22,16 @@ export function listStock(query: StockQuery): Promise<OffsetPage<StockRow>> {
 }
 
 export function countLowStock(): Promise<number> {
-  return apiRequest<OffsetPage<StockRow>>("/api/v1/inventory/stock?status=low&page_size=1").then((p) => p.total);
+  return apiRequest<OffsetPage<StockRow>>("/api/v1/inventory/stock?status=low&page_size=1").then(
+    (p) => p.total,
+  );
 }
 
 export function listMovements(query: MovementQuery): Promise<OffsetPage<StockMovement>> {
-  const params = new URLSearchParams({ page: String(query.page), page_size: String(query.pageSize) });
+  const params = new URLSearchParams({
+    page: String(query.page),
+    page_size: String(query.pageSize),
+  });
   if (query.productId) params.set("product_id", query.productId);
   if (query.type !== "all") params.set("movement_type", query.type);
   return apiRequest(`/api/v1/inventory/movements?${params.toString()}`);

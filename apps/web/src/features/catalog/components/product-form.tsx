@@ -117,14 +117,18 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
     setSaving(true);
     try {
       const saved = product
-        ? await updateProduct(product.id, toUpdatePayload(values, schema, original, product.version))
+        ? await updateProduct(
+            product.id,
+            toUpdatePayload(values, schema, original, product.version),
+          )
         : await createProduct(toCreatePayload(values, schema));
       toast.success(product ? "Product saved" : "Product created");
       router.push(`/app/products/${saved.id}`);
     } catch (error) {
       if (error instanceof ApiError) {
         const mapped: FormErrors = {};
-        for (const fieldError of error.fieldErrors) mapped[normaliseFieldPath(fieldError.field)] = fieldError.message;
+        for (const fieldError of error.fieldErrors)
+          mapped[normaliseFieldPath(fieldError.field)] = fieldError.message;
         setErrors(mapped);
         setFormError(
           error.code === "VERSION_CONFLICT"
@@ -156,7 +160,10 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
         }
       />
       {formError ? (
-        <p role="alert" className="mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm font-medium text-danger">
+        <p
+          role="alert"
+          className="mb-4 rounded-md bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
+        >
           {formError}
         </p>
       ) : null}
@@ -170,7 +177,11 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <FormField label="Category" required error={errors.category_id}>
                 {(control) => (
-                  <Select {...control} value={values.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
+                  <Select
+                    {...control}
+                    value={values.categoryId}
+                    onChange={(e) => set("categoryId", e.target.value)}
+                  >
                     <option value="">Choose…</option>
                     {categories
                       .filter((c) => c.is_active || c.id === original.categoryId)
@@ -186,7 +197,11 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                 label="SKU"
                 required
                 error={errors.sku}
-                hint={mode === "edit" ? "The SKU cannot change once created." : "Capital letters, digits and hyphens."}
+                hint={
+                  mode === "edit"
+                    ? "The SKU cannot change once created."
+                    : "Capital letters, digits and hyphens."
+                }
               >
                 {(control) => (
                   <Input
@@ -206,12 +221,21 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                     maxLength={160}
                     onChange={(e) => {
                       const name = e.target.value;
-                      setValues((v) => ({ ...v, name, slug: slugTouched ? v.slug : slugify(name) }));
+                      setValues((v) => ({
+                        ...v,
+                        name,
+                        slug: slugTouched ? v.slug : slugify(name),
+                      }));
                     }}
                   />
                 )}
               </FormField>
-              <FormField label="URL slug" required error={errors.slug} hint="Used in the product's web address.">
+              <FormField
+                label="URL slug"
+                required
+                error={errors.slug}
+                hint="Used in the product's web address."
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -238,10 +262,24 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                 )}
               </FormField>
               <FormField label="Brand" error={errors.brand}>
-                {(control) => <Input {...control} value={values.brand} maxLength={80} onChange={(e) => set("brand", e.target.value)} />}
+                {(control) => (
+                  <Input
+                    {...control}
+                    value={values.brand}
+                    maxLength={80}
+                    onChange={(e) => set("brand", e.target.value)}
+                  />
+                )}
               </FormField>
               <FormField label="Model" error={errors.model}>
-                {(control) => <Input {...control} value={values.model} maxLength={80} onChange={(e) => set("model", e.target.value)} />}
+                {(control) => (
+                  <Input
+                    {...control}
+                    value={values.model}
+                    maxLength={80}
+                    onChange={(e) => set("model", e.target.value)}
+                  />
+                )}
               </FormField>
               <FormField label="Description" error={errors.description} className="sm:col-span-2">
                 {(control) => (
@@ -261,12 +299,16 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
             <CardHeader>
               <CardTitle>Specifications</CardTitle>
               <CardDescription>
-                {category ? `Attributes defined for ${category.name}.` : "Choose a category to see its attributes."}
+                {category
+                  ? `Attributes defined for ${category.name}.`
+                  : "Choose a category to see its attributes."}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               {category && schema.length === 0 ? (
-                <p className="text-sm text-muted-foreground sm:col-span-2">This category has no attributes.</p>
+                <p className="text-sm text-muted-foreground sm:col-span-2">
+                  This category has no attributes.
+                </p>
               ) : null}
               {schema.map((field) => (
                 <SpecInput
@@ -274,7 +316,9 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                   field={field}
                   value={values.specs[field.key] ?? ""}
                   error={errors[`specifications.${field.key}`]}
-                  onChange={(value) => setValues((v) => ({ ...v, specs: { ...v.specs, [field.key]: value } }))}
+                  onChange={(value) =>
+                    setValues((v) => ({ ...v, specs: { ...v.specs, [field.key]: value } }))
+                  }
                 />
               ))}
             </CardContent>
@@ -283,14 +327,25 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
           <Card>
             <CardHeader>
               <CardTitle>Images</CardTitle>
-              <CardDescription>Secure (https) links to product photos, in display order.</CardDescription>
+              <CardDescription>
+                Secure (https) links to product photos, in display order.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {errors.images ? <p className="text-xs font-medium text-danger">{errors.images}</p> : null}
+              {errors.images ? (
+                <p className="text-xs font-medium text-danger">{errors.images}</p>
+              ) : null}
               {values.images.map((image, index) => (
-                <fieldset key={index} className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_1fr_auto]">
+                <fieldset
+                  key={index}
+                  className="grid gap-3 rounded-md border p-3 sm:grid-cols-[1fr_1fr_auto]"
+                >
                   <legend className="sr-only">Image {index + 1}</legend>
-                  <FormField label={`Image ${index + 1} link`} required error={errors[`images.${index}.url`]}>
+                  <FormField
+                    label={`Image ${index + 1} link`}
+                    required
+                    error={errors[`images.${index}.url`]}
+                  >
                     {(control) => (
                       <Input
                         {...control}
@@ -300,13 +355,19 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                         onChange={(e) =>
                           setValues((v) => ({
                             ...v,
-                            images: v.images.map((img, i) => (i === index ? { ...img, url: e.target.value } : img)),
+                            images: v.images.map((img, i) =>
+                              i === index ? { ...img, url: e.target.value } : img,
+                            ),
                           }))
                         }
                       />
                     )}
                   </FormField>
-                  <FormField label="Description (alt text)" required error={errors[`images.${index}.alt_text`]}>
+                  <FormField
+                    label="Description (alt text)"
+                    required
+                    error={errors[`images.${index}.alt_text`]}
+                  >
                     {(control) => (
                       <Input
                         {...control}
@@ -315,7 +376,9 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                         onChange={(e) =>
                           setValues((v) => ({
                             ...v,
-                            images: v.images.map((img, i) => (i === index ? { ...img, altText: e.target.value } : img)),
+                            images: v.images.map((img, i) =>
+                              i === index ? { ...img, altText: e.target.value } : img,
+                            ),
                           }))
                         }
                       />
@@ -326,7 +389,9 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                     variant="ghost"
                     size="icon"
                     className="self-end"
-                    onClick={() => setValues((v) => ({ ...v, images: v.images.filter((_, i) => i !== index) }))}
+                    onClick={() =>
+                      setValues((v) => ({ ...v, images: v.images.filter((_, i) => i !== index) }))
+                    }
                   >
                     <Trash2 aria-hidden />
                     <span className="sr-only">Remove image {index + 1}</span>
@@ -337,7 +402,9 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                 type="button"
                 variant="outline"
                 disabled={values.images.length >= MAX_IMAGES}
-                onClick={() => setValues((v) => ({ ...v, images: [...v.images, { url: "", altText: "" }] }))}
+                onClick={() =>
+                  setValues((v) => ({ ...v, images: [...v.images, { url: "", altText: "" }] }))
+                }
               >
                 <ImagePlus aria-hidden />
                 Add image
@@ -351,7 +418,9 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
             <CardHeader>
               <CardTitle>Price</CardTitle>
               {mode === "edit" ? (
-                <CardDescription>Change the price from the product page so it is kept in the history.</CardDescription>
+                <CardDescription>
+                  Change the price from the product page so it is kept in the history.
+                </CardDescription>
               ) : null}
             </CardHeader>
             <CardContent className="grid gap-4">
@@ -366,7 +435,12 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                   />
                 )}
               </FormField>
-              <FormField label="Tax rate (%)" required error={errors.tax_rate} hint="Use the rate that applies to this product.">
+              <FormField
+                label="Tax rate (%)"
+                required
+                error={errors.tax_rate}
+                hint="Use the rate that applies to this product."
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -379,7 +453,12 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
               </FormField>
               <FormField label="Warranty (months)" required error={errors.warranty_months}>
                 {(control) => (
-                  <Input {...control} inputMode="numeric" value={values.warrantyMonths} onChange={(e) => set("warrantyMonths", e.target.value.trim())} />
+                  <Input
+                    {...control}
+                    inputMode="numeric"
+                    value={values.warrantyMonths}
+                    onChange={(e) => set("warrantyMonths", e.target.value.trim())}
+                  />
                 )}
               </FormField>
             </CardContent>
@@ -398,7 +477,11 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                 />
                 <Label htmlFor="installation-required">Needs professional installation</Label>
               </div>
-              <FormField label="Installation charge (₹, excl. tax)" required error={errors.installation_charge}>
+              <FormField
+                label="Installation charge (₹, excl. tax)"
+                required
+                error={errors.installation_charge}
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -409,7 +492,11 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                   />
                 )}
               </FormField>
-              <FormField label="Requirements" error={errors.installation_notes} hint="e.g. roof access, power point nearby.">
+              <FormField
+                label="Requirements"
+                error={errors.installation_notes}
+                hint="e.g. roof access, power point nearby."
+              >
                 {(control) => (
                   <Textarea
                     {...control}
@@ -460,7 +547,11 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="flex items-center gap-2">
-                <Checkbox id="is-stocked" checked={values.isStocked} onChange={(e) => set("isStocked", e.target.checked)} />
+                <Checkbox
+                  id="is-stocked"
+                  checked={values.isStocked}
+                  onChange={(e) => set("isStocked", e.target.checked)}
+                />
                 <Label htmlFor="is-stocked">Tracked in stock (untick for services)</Label>
               </div>
               <FormField
@@ -480,7 +571,11 @@ function ProductForm({ categories, product, title, crumbs }: ProductFormProps) {
                 )}
               </FormField>
               <div className="flex items-center gap-2">
-                <Checkbox id="is-published" checked={values.isPublished} onChange={(e) => set("isPublished", e.target.checked)} />
+                <Checkbox
+                  id="is-published"
+                  checked={values.isPublished}
+                  onChange={(e) => set("isPublished", e.target.checked)}
+                />
                 <Label htmlFor="is-published">Published in the catalogue</Label>
               </div>
             </CardContent>

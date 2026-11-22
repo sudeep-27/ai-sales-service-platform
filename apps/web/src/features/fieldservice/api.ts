@@ -8,7 +8,8 @@ import type { OffsetPage } from "@/lib/api/types";
 
 import { toAssetApiParams, toVisitApiParams, type AssetQuery, type JobsQuery } from "./query";
 
-export type VisitStatus = "scheduled" | "en_route" | "in_progress" | "completed" | "needs_revisit" | "cancelled";
+export type VisitStatus =
+  "scheduled" | "en_route" | "in_progress" | "completed" | "needs_revisit" | "cancelled";
 export type VisitType = "installation" | "maintenance" | "service" | "site_survey";
 export type VisitAction = "reschedule" | "cancel" | "en_route" | "start" | "complete" | "revisit";
 export type WarrantyState = "active" | "expired" | "none";
@@ -203,7 +204,8 @@ export const visitsApi = {
     const qs = params.toString();
     return apiRequest<TechnicianOption[]>(`/api/v1/technicians${qs ? `?${qs}` : ""}`);
   },
-  schedule: (input: InstallationInput) => apiRequest<VisitDetail>(VISITS, { method: "POST", json: input }),
+  schedule: (input: InstallationInput) =>
+    apiRequest<VisitDetail>(VISITS, { method: "POST", json: input }),
   reschedule: (id: string, input: WindowInput & { version: number }) =>
     apiRequest<VisitDetail>(`${visit(id)}/reschedule`, { method: "POST", json: input }),
   cancel: (id: string, reason: string) =>
@@ -218,18 +220,30 @@ export const visitsApi = {
 
 export const maintenanceApi = {
   list: (status: MaintenanceStatusFilter, withinDays: number, q: string, page: number) => {
-    const params = new URLSearchParams({ status, within_days: String(withinDays), page: String(page), page_size: "20" });
+    const params = new URLSearchParams({
+      status,
+      within_days: String(withinDays),
+      page: String(page),
+      page_size: "20",
+    });
     if (q.trim()) params.set("q", q.trim());
     return apiRequest<OffsetPage<MaintenanceItem>>(`/api/v1/maintenance?${params.toString()}`);
   },
   book: (id: string, input: BookingInput) =>
-    apiRequest<VisitDetail>(`/api/v1/maintenance/${encodeURIComponent(id)}/visits`, { method: "POST", json: input }),
+    apiRequest<VisitDetail>(`/api/v1/maintenance/${encodeURIComponent(id)}/visits`, {
+      method: "POST",
+      json: input,
+    }),
   skip: (id: string, reason: string) =>
-    apiRequest<unknown>(`/api/v1/maintenance/${encodeURIComponent(id)}/skip`, { method: "POST", json: { reason } }),
+    apiRequest<unknown>(`/api/v1/maintenance/${encodeURIComponent(id)}/skip`, {
+      method: "POST",
+      json: { reason },
+    }),
 };
 
 export const assetsApi = {
-  list: (query: AssetQuery) => apiRequest<OffsetPage<AssetListItem>>(`/api/v1/assets?${toAssetApiParams(query).toString()}`),
+  list: (query: AssetQuery) =>
+    apiRequest<OffsetPage<AssetListItem>>(`/api/v1/assets?${toAssetApiParams(query).toString()}`),
   get: (id: string) => apiRequest<AssetDetail>(`/api/v1/assets/${encodeURIComponent(id)}`),
   /** A customer's installed products (staff), for raising a ticket about one. */
   forCustomer: (customerId: string) =>

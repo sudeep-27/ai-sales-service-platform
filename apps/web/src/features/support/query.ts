@@ -12,7 +12,14 @@ import type {
   WarrantyStatus,
 } from "./api";
 
-export const TICKET_VIEWS = ["open", "unassigned", "breaching", "resolved", "closed", "all"] as const;
+export const TICKET_VIEWS = [
+  "open",
+  "unassigned",
+  "breaching",
+  "resolved",
+  "closed",
+  "all",
+] as const;
 export type TicketView = (typeof TICKET_VIEWS)[number];
 
 export const TICKET_VIEW_LABELS: Record<TicketView, string> = {
@@ -76,7 +83,13 @@ export interface TicketQuery {
   pageSize: number;
 }
 
-export const DEFAULT_TICKET_QUERY: TicketQuery = { view: "open", priority: "", q: "", page: 1, pageSize: 20 };
+export const DEFAULT_TICKET_QUERY: TicketQuery = {
+  view: "open",
+  priority: "",
+  q: "",
+  page: 1,
+  pageSize: 20,
+};
 
 function oneOf<T extends string>(list: readonly T[], value: string | null, fallback: T): T {
   return value !== null && (list as readonly string[]).includes(value) ? (value as T) : fallback;
@@ -87,7 +100,10 @@ export function parseTicketQuery(params: URLSearchParams): TicketQuery {
   const priority = params.get("priority");
   return {
     view: oneOf(TICKET_VIEWS, params.get("view"), DEFAULT_TICKET_QUERY.view),
-    priority: priority !== null && (PRIORITIES as readonly string[]).includes(priority) ? (priority as TicketPriority) : "",
+    priority:
+      priority !== null && (PRIORITIES as readonly string[]).includes(priority)
+        ? (priority as TicketPriority)
+        : "",
     q: (params.get("q") ?? "").slice(0, 100),
     page: Number.isFinite(page) && page > 0 && page <= 10_000 ? page : 1,
     pageSize: DEFAULT_TICKET_QUERY.pageSize,
@@ -178,7 +194,9 @@ export function describeEvent(event: TicketEvent): string {
     case "created":
       return `${who} raised the ticket`;
     case "assignment":
-      return event.from_value ? `${who} reassigned it to ${event.to_value}` : `${who} assigned it to ${event.to_value}`;
+      return event.from_value
+        ? `${who} reassigned it to ${event.to_value}`
+        : `${who} assigned it to ${event.to_value}`;
     case "status_change": {
       const to = event.to_value as TicketStatus | null;
       if (to === "assigned" && event.from_value === "resolved") return `${who} reopened the ticket`;
@@ -230,8 +248,10 @@ export function validateTicket(values: TicketFormValues, staff: boolean): Ticket
   if (subject.length < 5) errors.subject = "Give a short title (at least 5 characters).";
   else if (subject.length > 150) errors.subject = "Keep the title under 150 characters.";
   const description = values.description.trim();
-  if (description.length < 10) errors.description = "Describe the problem (at least 10 characters).";
-  else if (description.length > 4000) errors.description = "Keep the description under 4000 characters.";
+  if (description.length < 10)
+    errors.description = "Describe the problem (at least 10 characters).";
+  else if (description.length > 4000)
+    errors.description = "Keep the description under 4000 characters.";
   return errors;
 }
 
@@ -267,7 +287,9 @@ export function toTicketInput(
 
 /** Who made the suggestion, in words. */
 export function triageSourceLabel(triage: Pick<TicketTriage, "source" | "model">): string {
-  return triage.source === "llm" ? `AI suggestion${triage.model ? ` (${triage.model})` : ""}` : "Rule-based suggestion";
+  return triage.source === "llm"
+    ? `AI suggestion${triage.model ? ` (${triage.model})` : ""}`
+    : "Rule-based suggestion";
 }
 
 export function confidenceText(confidence: number): string {

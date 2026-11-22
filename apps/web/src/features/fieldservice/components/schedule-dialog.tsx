@@ -86,7 +86,11 @@ export function ScheduleDialog(props: Props) {
   );
 
   const toggle = (id: string, on: boolean) =>
-    set({ technicianIds: on ? [...values.technicianIds, id] : values.technicianIds.filter((t) => t !== id) });
+    set({
+      technicianIds: on
+        ? [...values.technicianIds, id]
+        : values.technicianIds.filter((t) => t !== id),
+    });
 
   const save = async () => {
     const found = validateSchedule(values, now, props.mode, {
@@ -134,7 +138,8 @@ export function ScheduleDialog(props: Props) {
     }
   };
 
-  const title = props.mode === "book" ? props.title : `Move visit ${props.visit.appointment_number}`;
+  const title =
+    props.mode === "book" ? props.title : `Move visit ${props.visit.appointment_number}`;
   const addressRequired = props.mode === "book" && props.address === "required";
 
   return (
@@ -169,7 +174,13 @@ export function ScheduleDialog(props: Props) {
         </FormField>
         <FormField label="Start time" required error={errors.time}>
           {(control) => (
-            <Input {...control} type="time" step={900} value={values.time} onChange={(e) => set({ time: e.target.value })} />
+            <Input
+              {...control}
+              type="time"
+              step={900}
+              value={values.time}
+              onChange={(e) => set({ time: e.target.value })}
+            />
           )}
         </FormField>
         <FormField label="Length" required error={errors.durationMinutes}>
@@ -189,13 +200,21 @@ export function ScheduleDialog(props: Props) {
         </FormField>
       </div>
 
-      <fieldset className="space-y-2" aria-describedby={errors.technicianIds ? "crew-error" : undefined}>
+      <fieldset
+        className="space-y-2"
+        aria-describedby={errors.technicianIds ? "crew-error" : undefined}
+      >
         <legend className="text-sm font-medium">
-          Technicians <span className="text-danger" aria-hidden>*</span>
+          Technicians{" "}
+          <span className="text-danger" aria-hidden>
+            *
+          </span>
         </legend>
         {technicians.data === undefined ? (
           technicians.status === "error" ? (
-            <p className="text-sm text-danger">Could not load technicians. {technicians.error?.message}</p>
+            <p className="text-sm text-danger">
+              Could not load technicians. {technicians.error?.message}
+            </p>
           ) : (
             <Skeleton className="h-16" />
           )
@@ -206,7 +225,10 @@ export function ScheduleDialog(props: Props) {
             {technicians.data.map((t) => {
               const id = `crew-${t.id}`;
               return (
-                <li key={t.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                <li
+                  key={t.id}
+                  className="flex items-center justify-between gap-2 rounded-md border px-3 py-2"
+                >
                   <span className="flex items-center gap-2">
                     <Checkbox
                       id={id}
@@ -217,7 +239,11 @@ export function ScheduleDialog(props: Props) {
                       {t.full_name}
                     </Label>
                   </span>
-                  {t.busy === true ? <Badge variant="warning">Booked then</Badge> : t.busy === false ? <Badge variant="success">Free</Badge> : null}
+                  {t.busy === true ? (
+                    <Badge variant="warning">Booked then</Badge>
+                  ) : t.busy === false ? (
+                    <Badge variant="success">Free</Badge>
+                  ) : null}
                 </li>
               );
             })}
@@ -236,7 +262,11 @@ export function ScheduleDialog(props: Props) {
             label={props.addressLabel ?? "Installation address"}
             required={addressRequired}
             error={errors.siteAddress}
-            hint={addressRequired ? undefined : "Leave blank to use the address where the product is installed."}
+            hint={
+              addressRequired
+                ? undefined
+                : "Leave blank to use the address where the product is installed."
+            }
             className="sm:col-span-2"
           >
             {(control) => (
@@ -249,7 +279,11 @@ export function ScheduleDialog(props: Props) {
               />
             )}
           </FormField>
-          <FormField label="Contact phone on site" error={errors.contactPhone} hint="If different from the customer's number.">
+          <FormField
+            label="Contact phone on site"
+            error={errors.contactPhone}
+            hint="If different from the customer's number."
+          >
             {(control) => (
               <Input
                 {...control}

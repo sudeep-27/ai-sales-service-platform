@@ -43,7 +43,8 @@ export function AssetDetailPage({ id }: { id: string }) {
     { label: asset.data?.product_name ?? "Product" },
   ];
   if (asset.status === "error" && !asset.data) {
-    const notFound = asset.error instanceof ApiError && (asset.error.status === 404 || asset.error.status === 403);
+    const notFound =
+      asset.error instanceof ApiError && (asset.error.status === 404 || asset.error.status === 403);
     return (
       <>
         <PageHeader title={notFound ? "Product not found" : "Product"} breadcrumbs={crumbs} />
@@ -101,11 +102,16 @@ export function AssetDetailPage({ id }: { id: string }) {
               Warranty
             </h2>
             {a.warranties.length === 0 ? (
-              <p className="px-5 py-4 text-sm text-muted-foreground">This product has no warranty on record.</p>
+              <p className="px-5 py-4 text-sm text-muted-foreground">
+                This product has no warranty on record.
+              </p>
             ) : (
               <ul className="divide-y">
                 {a.warranties.map((w) => (
-                  <li key={w.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                  <li
+                    key={w.id}
+                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+                  >
                     <div>
                       <p className="font-medium">{WARRANTY_TYPES[w.type]}</p>
                       <p className="text-xs text-muted-foreground">
@@ -125,11 +131,16 @@ export function AssetDetailPage({ id }: { id: string }) {
               Maintenance
             </h2>
             {a.maintenance.length === 0 ? (
-              <p className="px-5 py-4 text-sm text-muted-foreground">No routine maintenance is planned for this product.</p>
+              <p className="px-5 py-4 text-sm text-muted-foreground">
+                No routine maintenance is planned for this product.
+              </p>
             ) : (
               <ul className="divide-y">
                 {a.maintenance.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                  <li
+                    key={m.id}
+                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+                  >
                     <div>
                       <p className="font-medium">{m.task}</p>
                       <p className="text-xs text-muted-foreground">
@@ -140,7 +151,10 @@ export function AssetDetailPage({ id }: { id: string }) {
                             : `Due ${formatDate(m.due_on)}`}
                       </p>
                       {m.appointment_id && !isCustomer ? (
-                        <Link href={`/app/jobs/${m.appointment_id}`} className="text-xs hover:text-primary hover:underline">
+                        <Link
+                          href={`/app/jobs/${m.appointment_id}`}
+                          className="text-xs hover:text-primary hover:underline"
+                        >
                           View the visit
                         </Link>
                       ) : null}
@@ -171,13 +185,21 @@ export function AssetDetailPage({ id }: { id: string }) {
                 Service requests
               </h2>
               {tickets.data.items.length === 0 ? (
-                <p className="px-5 py-4 text-sm text-muted-foreground">No problems reported for this product.</p>
+                <p className="px-5 py-4 text-sm text-muted-foreground">
+                  No problems reported for this product.
+                </p>
               ) : (
                 <ul className="divide-y">
                   {tickets.data.items.map((t) => (
-                    <li key={t.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                    <li
+                      key={t.id}
+                      className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+                    >
                       <div className="min-w-0">
-                        <Link href={`/app/tickets/${t.id}`} className="font-medium hover:text-primary hover:underline">
+                        <Link
+                          href={`/app/tickets/${t.id}`}
+                          className="font-medium hover:text-primary hover:underline"
+                        >
                           {t.subject}
                         </Link>
                         <p className="font-mono text-xs text-muted-foreground">
@@ -194,7 +216,10 @@ export function AssetDetailPage({ id }: { id: string }) {
         </div>
 
         <aside className="space-y-6">
-          <section aria-labelledby="serials-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <section
+            aria-labelledby="serials-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="serials-heading" className="text-sm font-semibold">
               Serial numbers
             </h2>
@@ -217,14 +242,20 @@ export function AssetDetailPage({ id }: { id: string }) {
               <Fact label="Address">{a.site_address}</Fact>
               {a.order_id ? (
                 <Fact label="Order">
-                  <Link href={`/app/orders/${a.order_id}`} className="font-mono hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/orders/${a.order_id}`}
+                    className="font-mono hover:text-primary hover:underline"
+                  >
                     {a.order_number}
                   </Link>
                 </Fact>
               ) : null}
               {a.appointment_id ? (
                 <Fact label="Installed on visit">
-                  <Link href={`/app/jobs/${a.appointment_id}`} className="font-mono hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/jobs/${a.appointment_id}`}
+                    className="font-mono hover:text-primary hover:underline"
+                  >
                     {a.appointment_number}
                   </Link>
                 </Fact>
@@ -244,7 +275,10 @@ export function AssetDetailPage({ id }: { id: string }) {
           onClose={() => setBooking(null)}
           onSaved={() => {
             setBooking(null);
-            toast.success("Maintenance visit booked", "The customer and the technicians have been notified.");
+            toast.success(
+              "Maintenance visit booked",
+              "The customer and the technicians have been notified.",
+            );
             asset.reload();
           }}
         />

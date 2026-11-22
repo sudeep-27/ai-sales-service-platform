@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import API_V1_PREFIX, api_router
+from app.assistant.service import build_assistant
 from app.core.config import Settings, get_settings
 from app.core.db import Database
 from app.core.errors import register_exception_handlers
@@ -51,6 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.rate_limiter = RateLimiter()
     # Ticket triage: the AI provider if configured, otherwise rule-based only.
     app.state.triager = build_triager(settings)
+    # Sales assistant: AI answers with tools if configured, otherwise search mode.
+    app.state.assistant = build_assistant(settings)
 
     # Middleware order: the last added runs first (outermost).
     app.add_middleware(

@@ -19,7 +19,15 @@ interface DialogProps {
  * Modal dialog built on the native <dialog> element: focus is trapped, Escape
  * closes it and the rest of the page becomes inert — no extra dependencies.
  */
-export function Dialog({ open, onOpenChange, title, description, children, footer, className }: DialogProps) {
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  className,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -69,7 +77,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             </button>
           </div>
           {children}
-          {footer ? <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div> : null}
+          {footer ? (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>
+          ) : null}
         </div>
       ) : null}
     </dialog>

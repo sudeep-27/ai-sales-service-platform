@@ -74,8 +74,14 @@ export function DataTable<T, K extends string>({
                   <th
                     key={column.id}
                     scope="col"
-                    aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
-                    className={cn("h-10 px-4 font-medium", column.align === "right" && "text-right", column.className)}
+                    aria-sort={
+                      sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
+                    }
+                    className={cn(
+                      "h-10 px-4 font-medium",
+                      column.align === "right" && "text-right",
+                      column.className,
+                    )}
                   >
                     {column.sortKey && onSortChange ? (
                       <button
@@ -108,7 +114,11 @@ export function DataTable<T, K extends string>({
               })}
             </tr>
           </thead>
-          <tbody className={cn(status === "loading" && rows !== undefined && "opacity-60 transition-opacity")}>
+          <tbody
+            className={cn(
+              status === "loading" && rows !== undefined && "opacity-60 transition-opacity",
+            )}
+          >
             {showSkeleton
               ? Array.from({ length: skeletonRows }, (_, i) => (
                   <tr key={i} className="border-b last:border-0">
@@ -120,11 +130,18 @@ export function DataTable<T, K extends string>({
                   </tr>
                 ))
               : rows?.map((row) => (
-                  <tr key={getRowId(row)} className="border-b transition-colors last:border-0 hover:bg-secondary/50">
+                  <tr
+                    key={getRowId(row)}
+                    className="border-b transition-colors last:border-0 hover:bg-secondary/50"
+                  >
                     {columns.map((column) => (
                       <td
                         key={column.id}
-                        className={cn("h-12 px-4 align-middle", column.align === "right" && "text-right tabular", column.className)}
+                        className={cn(
+                          "h-12 px-4 align-middle",
+                          column.align === "right" && "tabular text-right",
+                          column.className,
+                        )}
                       >
                         {column.cell(row)}
                       </td>
@@ -135,7 +152,10 @@ export function DataTable<T, K extends string>({
         </table>
       </div>
       {showError ? (
-        <ErrorState description={error?.message ?? "The list could not be loaded."} onRetry={onRetry} />
+        <ErrorState
+          description={error?.message ?? "The list could not be loaded."}
+          onRetry={onRetry}
+        />
       ) : null}
       {status === "success" && rows?.length === 0 ? empty : null}
       {footer}
@@ -151,7 +171,13 @@ interface PaginationProps {
   noun?: string;
 }
 
-export function Pagination({ page, pageSize, total, onPageChange, noun = "results" }: PaginationProps) {
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  noun = "results",
+}: PaginationProps) {
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
@@ -167,7 +193,13 @@ export function Pagination({ page, pageSize, total, onPageChange, noun = "result
         <span className="tabular">
           Page {page} of {lastPage}
         </span>
-        <Button variant="outline" size="icon" className="size-8" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-8"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
           <ChevronLeft aria-hidden />
           <span className="sr-only">Previous page</span>
         </Button>

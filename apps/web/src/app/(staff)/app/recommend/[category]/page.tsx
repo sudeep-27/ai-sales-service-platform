@@ -6,7 +6,11 @@ import { QuestionnairePage } from "@/features/recommendations/components/questio
 
 export const metadata: Metadata = { title: "Recommendation questions" };
 
-export default async function RecommendCategoryPage({ params }: { params: Promise<{ category: string }> }) {
+export default async function RecommendCategoryPage({
+  params,
+}: {
+  params: Promise<{ category: string }>;
+}) {
   const { category } = await params;
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>

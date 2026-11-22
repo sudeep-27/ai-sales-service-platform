@@ -119,7 +119,8 @@ const BASE = "/api/v1/orders";
 const one = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
 
 export const ordersApi = {
-  list: (query: OrderQuery) => apiRequest<OffsetPage<OrderListItem>>(`${BASE}?${toApiParams(query).toString()}`),
+  list: (query: OrderQuery) =>
+    apiRequest<OffsetPage<OrderListItem>>(`${BASE}?${toApiParams(query).toString()}`),
   get: (id: string) => apiRequest<OrderDetail>(one(id)),
   /** The idempotency key makes a retried or double-clicked submission record only one payment. */
   recordPayment: (id: string, input: PaymentInput, idempotencyKey: string) =>
@@ -135,7 +136,8 @@ export const ordersApi = {
     }),
   cancel: (id: string, reason: string) =>
     apiRequest<OrderDetail>(`${one(id)}/cancel`, { method: "POST", json: { reason } }),
-  reserveStock: (id: string) => apiRequest<OrderDetail>(`${one(id)}/reserve-stock`, { method: "POST" }),
+  reserveStock: (id: string) =>
+    apiRequest<OrderDetail>(`${one(id)}/reserve-stock`, { method: "POST" }),
   /** Only possible once the order is installed and fully paid (checked by the server). */
   close: (id: string) => apiRequest<OrderDetail>(`${one(id)}/close`, { method: "POST" }),
 };

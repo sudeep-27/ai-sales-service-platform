@@ -9,9 +9,17 @@ import { SystemStatusCard } from "@/features/system-status/system-status-card";
 export const dynamic = "force-dynamic";
 
 const categories = [
-  { name: "Solar systems", description: "On-grid, off-grid and hybrid, sized to your usage.", Icon: Sun },
+  {
+    name: "Solar systems",
+    description: "On-grid, off-grid and hybrid, sized to your usage.",
+    Icon: Sun,
+  },
   { name: "CCTV", description: "Coverage planned for homes, shops and offices.", Icon: Cctv },
-  { name: "Water purifiers", description: "RO, UV and UF matched to your water quality.", Icon: Droplets },
+  {
+    name: "Water purifiers",
+    description: "RO, UV and UF matched to your water quality.",
+    Icon: Droplets,
+  },
 ];
 
 export default function HomePage() {

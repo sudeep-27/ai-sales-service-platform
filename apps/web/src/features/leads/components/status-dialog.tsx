@@ -13,7 +13,12 @@ import { useNow } from "@/lib/use-now";
 
 import { useLeadsRepository } from "../leads-provider";
 import { LEAD_STATUSES, LEAD_STATUS_LABELS, LEAD_TRANSITIONS, isOpen, type Lead } from "../types";
-import { type FieldErrors, type StatusFormField, type StatusFormValues, validateStatusChange } from "../validation";
+import {
+  type FieldErrors,
+  type StatusFormField,
+  type StatusFormValues,
+  validateStatusChange,
+} from "../validation";
 
 interface StatusDialogProps {
   lead: Lead;
@@ -42,7 +47,8 @@ function StatusForm({ lead, onDone }: { lead: Lead; onDone: () => void }) {
   const [values, setValues] = useState<StatusFormValues>({
     status: "",
     lostReason: "",
-    nextFollowUpDate: toDateInputValue(lead.nextFollowUpAt) >= today ? toDateInputValue(lead.nextFollowUpAt) : "",
+    nextFollowUpDate:
+      toDateInputValue(lead.nextFollowUpAt) >= today ? toDateInputValue(lead.nextFollowUpAt) : "",
     note: "",
   });
   const [errors, setErrors] = useState<FieldErrors<StatusFormField>>({});
@@ -63,10 +69,16 @@ function StatusForm({ lead, onDone }: { lead: Lead; onDone: () => void }) {
     setSaving(true);
     try {
       await repository.changeStatus(lead.id, result.value);
-      toast.success("Status updated", `${lead.customerName} → ${LEAD_STATUS_LABELS[result.value.status]}`);
+      toast.success(
+        "Status updated",
+        `${lead.customerName} → ${LEAD_STATUS_LABELS[result.value.status]}`,
+      );
       onDone();
     } catch (error) {
-      toast.error("Could not update the status", error instanceof Error ? error.message : undefined);
+      toast.error(
+        "Could not update the status",
+        error instanceof Error ? error.message : undefined,
+      );
       setSaving(false);
     }
   };
@@ -99,7 +111,9 @@ function StatusForm({ lead, onDone }: { lead: Lead; onDone: () => void }) {
         </FormField>
       ) : null}
 
-      {target !== "" && (LEAD_STATUSES as readonly string[]).includes(target) && isOpen(target as Lead["status"]) ? (
+      {target !== "" &&
+      (LEAD_STATUSES as readonly string[]).includes(target) &&
+      isOpen(target as Lead["status"]) ? (
         <FormField label="Next follow-up" required error={errors.nextFollowUpDate}>
           {(field) => (
             <Input
@@ -115,17 +129,24 @@ function StatusForm({ lead, onDone }: { lead: Lead; onDone: () => void }) {
 
       <FormField label="Note" error={errors.note}>
         {(field) => (
-          <Textarea {...field} rows={2} value={values.note} onChange={(e) => set("note", e.target.value)} />
+          <Textarea
+            {...field}
+            rows={2}
+            value={values.note}
+            onChange={(e) => set("note", e.target.value)}
+          />
         )}
       </FormField>
 
       {target === "lost" ? (
         <p className="rounded-md bg-secondary px-3 py-2 text-xs text-muted-foreground">
-          Closing a lead clears its follow-up date and stops new activity from being logged. You can reopen it later.
+          Closing a lead clears its follow-up date and stops new activity from being logged. You can
+          reopen it later.
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          “Won” is not in this list: a lead is won automatically when the customer accepts one of its quotations.
+          “Won” is not in this list: a lead is won automatically when the customer accepts one of
+          its quotations.
         </p>
       )}
 
@@ -133,7 +154,11 @@ function StatusForm({ lead, onDone }: { lead: Lead; onDone: () => void }) {
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" variant={target === "lost" ? "destructive" : "default"} disabled={saving}>
+        <Button
+          type="submit"
+          variant={target === "lost" ? "destructive" : "default"}
+          disabled={saving}
+        >
           {saving ? <LoaderCircle aria-hidden className="animate-spin" /> : null}
           {target === "lost" ? "Mark as lost" : "Update status"}
         </Button>

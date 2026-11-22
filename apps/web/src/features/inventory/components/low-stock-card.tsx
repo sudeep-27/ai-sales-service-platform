@@ -11,7 +11,12 @@ import { countLowStock } from "../api";
 /** Live count of products at or below their low-stock alert level. */
 export function LowStockCard() {
   const count = useAsync(() => countLowStock(), []);
-  const value = count.status === "error" ? "—" : count.data === undefined ? undefined : formatNumber(count.data);
+  const value =
+    count.status === "error"
+      ? "—"
+      : count.data === undefined
+        ? undefined
+        : formatNumber(count.data);
   return (
     <KpiCard
       label="Low-stock products"

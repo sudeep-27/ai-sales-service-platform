@@ -170,6 +170,37 @@ SELECT pg_temp.expect_error($$INSERT INTO recommendation_items (id, run_id, prod
   VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000901', gen_random_uuid(),
           'X', 'X', 10000, false, 2, 1.5, 'Too good.', '[{"key": "capacity"}]')$$, 'scores are between 0 and 1');
 SELECT pg_temp.expect_error($$UPDATE recommendation_items SET rank = 3$$, 'recommendation items are append-only');
+-- recommender v2 (migration 0012)
+SELECT pg_temp.expect_error($$UPDATE recommendation_runs SET scoring_weights = '{"capacity": 1}'$$,
+  'a run keeps the weights it used');
+SELECT pg_temp.expect_error($$UPDATE recommendation_runs SET config_source = 'organisation'$$,
+  'a run keeps where its weights came from');
+SELECT pg_temp.expect_error($$INSERT INTO recommendation_runs (id, organization_id, category_id, category_slug, inputs, derived,
+  engine_version, ruleset_version, eligible_count, config_source)
+  SELECT gen_random_uuid(), organization_id, category_id, 'solar', '{}', '[]', 'e', 'r', 0, 'magic'
+  FROM recommendation_runs LIMIT 1$$, 'config source is default or organisation');
+SELECT pg_temp.expect_error($$INSERT INTO recommendation_runs (id, organization_id, category_id, category_slug, inputs, derived,
+  engine_version, ruleset_version, eligible_count, scoring_weights)
+  SELECT gen_random_uuid(), organization_id, category_id, 'solar', '{}', '[]', 'e', 'r', 0, '[]'
+  FROM recommendation_runs LIMIT 1$$, 'scoring weights are an object');
+INSERT INTO recommendation_runs (id, organization_id, category_id, category_slug, inputs, derived,
+  engine_version, ruleset_version, eligible_count, scoring_weights, config_source)
+  VALUES ('00000000-0000-7000-8000-000000000902', '00000000-0000-7000-8000-000000000001',
+          '00000000-0000-7000-8000-0000000000c1', 'solar', '{}', '[]', 'rec-engine-2', 'r', 0,
+          '{"capacity": 1}', 'organisation');
+SELECT pg_temp.expect_error($$INSERT INTO recommendation_items (id, run_id, product_id, sku_snapshot, name_snapshot, price_at_run,
+    is_excluded, exclusion_reasons, availability)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000902', '00000000-0000-7000-8000-0000000000b1',
+          'SOL-1', 'Panel', 10000, true, '["r"]', 'maybe')$$, 'availability is one of the known states');
+SELECT pg_temp.expect_error($$INSERT INTO recommendation_items (id, run_id, product_id, sku_snapshot, name_snapshot, price_at_run,
+    is_excluded, exclusion_reasons, installation_charge)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000902', '00000000-0000-7000-8000-0000000000b1',
+          'SOL-1', 'Panel', 10000, true, '["r"]', -5)$$, 'installation charge cannot be negative');
+INSERT INTO recommendation_items (id, run_id, product_id, sku_snapshot, name_snapshot, price_at_run,
+    is_excluded, exclusion_reasons, installation_charge, availability, available_units, attributes)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000902', '00000000-0000-7000-8000-0000000000b1',
+          'SOL-1', 'Panel', 10000, true, '["Out of stock right now"]', 500, 'out_of_stock', 0,
+          '[{"key": "capacity_kw", "label": "Capacity", "value": "3 kW"}]');
 SET CONSTRAINTS ALL DEFERRED;
 UPDATE payments SET status = 'voided', void_reason = 'Cheque bounced', voided_at = now() WHERE payment_number = 'PY-2';
 UPDATE orders SET amount_paid = 0 WHERE id = '00000000-0000-7000-8000-000000000301';
@@ -468,6 +499,64 @@ SET CONSTRAINTS ALL DEFERRED;
 -- referential integrity
 SELECT pg_temp.expect_error($$DELETE FROM products$$,'products referenced by quotes/stock cannot be deleted');
 SELECT pg_temp.expect_error($$DELETE FROM customers$$, 'customers with quotations cannot be deleted');
+
+-- quotation ↔ recommendation link (migration 0013)
+SELECT pg_temp.expect_error($$UPDATE quotations SET recommendation_run_id = '00000000-0000-7000-8000-000000000902'$$,
+  'a quotation keeps the recommendation it came from');
+SELECT pg_temp.expect_error($$INSERT INTO quotations (id, organization_id, quotation_number, customer_id, valid_until, recommendation_run_id)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', 'QT-LINK-1', '00000000-0000-7000-8000-0000000000f1',
+          current_date + 30, gen_random_uuid())$$, 'the recommendation must exist');
+
+-- knowledge base and assistant (migration 0014)
+SELECT pg_temp.expect_error($$INSERT INTO knowledge_documents (id, organization_id, slug, title, doc_type, category, audience,
+    version, status, content_hash)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', 'unsigned', 'U', 'policy', 'general', 'customer',
+          '1', 'approved', 'h')$$, 'an approved document names who approved it and when');
+SELECT pg_temp.expect_error($$INSERT INTO knowledge_documents (id, organization_id, slug, title, doc_type, category, audience,
+    version, status, content_hash)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', 'Bad Slug', 'U', 'policy', 'general', 'customer',
+          '1', 'draft', 'h')$$, 'document slugs are lowercase words');
+INSERT INTO knowledge_documents (id, organization_id, slug, title, doc_type, category, audience, version, status,
+    approved_by, approved_on, content_hash)
+  VALUES ('00000000-0000-7000-8000-000000000c01', '00000000-0000-7000-8000-000000000001', 'guide', 'Guide',
+          'troubleshooting', 'solar', 'customer', '1', 'approved', 'Ops', current_date, 'h');
+SELECT pg_temp.expect_error($$INSERT INTO knowledge_chunks (id, organization_id, document_id, position, heading, audience,
+    content, word_count)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000c01', 1, 'H',
+          'everyone', 'Text', 1)$$, 'chunk audiences are customer, staff or technician');
+INSERT INTO assistant_conversations (id, organization_id, user_id, title)
+  VALUES ('00000000-0000-7000-8000-000000000c11', '00000000-0000-7000-8000-000000000001',
+          (SELECT id FROM users ORDER BY created_at LIMIT 1), 'Hello');
+SELECT pg_temp.expect_error($$INSERT INTO assistant_messages (id, organization_id, conversation_id, role, content, mode)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000c11',
+          'user', 'hi', 'ai')$$, 'only assistant messages have a mode');
+SELECT pg_temp.expect_error($$INSERT INTO assistant_messages (id, organization_id, conversation_id, role, content)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000c11',
+          'assistant', 'hi')$$, 'assistant messages say how they were produced');
+INSERT INTO assistant_messages (id, organization_id, conversation_id, role, content)
+  VALUES ('00000000-0000-7000-8000-000000000c21', '00000000-0000-7000-8000-000000000001',
+          '00000000-0000-7000-8000-000000000c11', 'user', 'hi');
+SELECT pg_temp.expect_error($$UPDATE assistant_messages SET content = 'edited'$$, 'messages are never edited');
+SELECT pg_temp.expect_error($$INSERT INTO assistant_actions (id, organization_id, conversation_id, user_id, kind, payload,
+    summary, status, expires_at)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000c11',
+          (SELECT id FROM users ORDER BY created_at LIMIT 1), 'quote_request', '{}', 'S', 'confirmed', now())$$,
+  'a decided action records when, and a confirmed one its result');
+SELECT pg_temp.expect_error($$INSERT INTO assistant_actions (id, organization_id, conversation_id, user_id, kind, payload,
+    summary, expires_at)
+  VALUES (gen_random_uuid(), '00000000-0000-7000-8000-000000000001', '00000000-0000-7000-8000-000000000c11',
+          (SELECT id FROM users ORDER BY created_at LIMIT 1), 'change_order', '{}', 'S', now())$$,
+  'the assistant can only prepare quote requests');
+INSERT INTO assistant_actions (id, organization_id, conversation_id, user_id, kind, payload, summary, expires_at)
+  VALUES ('00000000-0000-7000-8000-000000000c31', '00000000-0000-7000-8000-000000000001',
+          '00000000-0000-7000-8000-000000000c11', (SELECT id FROM users ORDER BY created_at LIMIT 1),
+          'quote_request', '{}', 'S', now());
+INSERT INTO assistant_messages (id, organization_id, conversation_id, role, content, mode, action_id)
+  VALUES ('00000000-0000-7000-8000-000000000c22', '00000000-0000-7000-8000-000000000001',
+          '00000000-0000-7000-8000-000000000c11', 'assistant', 'Please confirm.', 'ai',
+          '00000000-0000-7000-8000-000000000c31');
+-- deleting a conversation removes its messages and actions despite the no-edit rule
+DELETE FROM assistant_conversations WHERE id = '00000000-0000-7000-8000-000000000c11';
 
 ROLLBACK;
 \echo 'ALL CONSTRAINT CHECKS PASSED'

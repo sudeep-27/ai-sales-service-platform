@@ -59,22 +59,32 @@ function PrintableQuotation({ quotation: q }: { quotation: QuotationDetail }) {
             <BrandMark className="size-10" />
             <div>
               <p className="text-lg font-semibold">Voltline</p>
-              <p className="text-xs text-muted-foreground">Solar · CCTV · Water purifiers — sales, installation and service</p>
+              <p className="text-xs text-muted-foreground">
+                Solar · CCTV · Water purifiers — sales, installation and service
+              </p>
             </div>
           </div>
           <div className="text-right">
             <p className="text-xl font-semibold tracking-tight">
-              {status === "draft" || status === "pending_approval" || status === "approved" ? "DRAFT QUOTATION" : "QUOTATION"}
+              {status === "draft" || status === "pending_approval" || status === "approved"
+                ? "DRAFT QUOTATION"
+                : "QUOTATION"}
             </p>
             <p className="font-mono">{quotationLabel(q.quotation_number, q.revision)}</p>
-            <p className="text-xs text-muted-foreground">Date: {formatDate(q.sent_at ?? q.created_at)}</p>
-            <p className="text-xs text-muted-foreground">Valid until: {formatDate(q.valid_until)}</p>
+            <p className="text-xs text-muted-foreground">
+              Date: {formatDate(q.sent_at ?? q.created_at)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Valid until: {formatDate(q.valid_until)}
+            </p>
           </div>
         </header>
 
         <section className="grid gap-4 border-b py-6 sm:grid-cols-2">
           <div>
-            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Prepared for</p>
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Prepared for
+            </p>
             <p className="mt-1 font-medium">{q.customer.full_name}</p>
             {q.customer.company_name ? <p>{q.customer.company_name}</p> : null}
             {q.customer.phone ? <p>{q.customer.phone}</p> : null}
@@ -83,7 +93,9 @@ function PrintableQuotation({ quotation: q }: { quotation: QuotationDetail }) {
           </div>
           {q.created_by_name ? (
             <div className="sm:text-right">
-              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Your contact</p>
+              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Your contact
+              </p>
               <p className="mt-1 font-medium">{q.created_by_name}</p>
             </div>
           ) : null}
@@ -92,13 +104,27 @@ function PrintableQuotation({ quotation: q }: { quotation: QuotationDetail }) {
         <table className="mt-6 w-full">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-2 pr-2 font-medium">#</th>
-              <th scope="col" className="py-2 pr-2 font-medium">Description</th>
-              <th scope="col" className="py-2 pr-2 text-right font-medium">Qty</th>
-              <th scope="col" className="py-2 pr-2 text-right font-medium">Rate</th>
-              <th scope="col" className="py-2 pr-2 text-right font-medium">Discount</th>
-              <th scope="col" className="py-2 pr-2 text-right font-medium">GST</th>
-              <th scope="col" className="py-2 text-right font-medium">Amount</th>
+              <th scope="col" className="py-2 pr-2 font-medium">
+                #
+              </th>
+              <th scope="col" className="py-2 pr-2 font-medium">
+                Description
+              </th>
+              <th scope="col" className="py-2 pr-2 text-right font-medium">
+                Qty
+              </th>
+              <th scope="col" className="py-2 pr-2 text-right font-medium">
+                Rate
+              </th>
+              <th scope="col" className="py-2 pr-2 text-right font-medium">
+                Discount
+              </th>
+              <th scope="col" className="py-2 pr-2 text-right font-medium">
+                GST
+              </th>
+              <th scope="col" className="py-2 text-right font-medium">
+                Amount
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -107,17 +133,21 @@ function PrintableQuotation({ quotation: q }: { quotation: QuotationDetail }) {
                 <td className="py-2 pr-2">{item.line_no}</td>
                 <td className="py-2 pr-2">
                   {item.description_snapshot}
-                  <span className="block font-mono text-xs text-muted-foreground">{item.sku_snapshot}</span>
+                  <span className="block font-mono text-xs text-muted-foreground">
+                    {item.sku_snapshot}
+                  </span>
                 </td>
-                <td className="py-2 pr-2 text-right tabular">{trimDecimal(item.quantity)}</td>
-                <td className="py-2 pr-2 text-right tabular">{formatMoney(item.unit_price, EXACT)}</td>
-                <td className="py-2 pr-2 text-right tabular">
+                <td className="tabular py-2 pr-2 text-right">{trimDecimal(item.quantity)}</td>
+                <td className="tabular py-2 pr-2 text-right">
+                  {formatMoney(item.unit_price, EXACT)}
+                </td>
+                <td className="tabular py-2 pr-2 text-right">
                   {item.discount_amount === "0.00" ? "—" : `${trimDecimal(item.discount_percent)}%`}
                 </td>
-                <td className="py-2 pr-2 text-right tabular">
+                <td className="tabular py-2 pr-2 text-right">
                   {formatMoney(item.tax_amount, EXACT)} ({trimDecimal(item.tax_rate)}%)
                 </td>
-                <td className="py-2 text-right tabular">{formatMoney(item.line_total, EXACT)}</td>
+                <td className="tabular py-2 text-right">{formatMoney(item.line_total, EXACT)}</td>
               </tr>
             ))}
           </tbody>
@@ -146,13 +176,18 @@ function PrintableQuotation({ quotation: q }: { quotation: QuotationDetail }) {
 
         {q.notes ? (
           <section className="mt-6">
-            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Notes</p>
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Notes
+            </p>
             <p className="mt-1 whitespace-pre-line">{q.notes}</p>
           </section>
         ) : null}
 
         <section className="mt-6 text-xs text-muted-foreground">
-          <p>Prices are valid until {formatDate(q.valid_until)}. Installation dates are confirmed after acceptance.</p>
+          <p>
+            Prices are valid until {formatDate(q.valid_until)}. Installation dates are confirmed
+            after acceptance.
+          </p>
           <p>This quotation is not a tax invoice.</p>
         </section>
 

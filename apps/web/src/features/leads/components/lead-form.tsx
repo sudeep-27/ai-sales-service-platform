@@ -149,12 +149,17 @@ function LeadFormBody() {
 
   const errorCount = Object.values(errors).filter(Boolean).length;
   // Without lead:assign, the only choices are "me" or the shared pool (the API enforces this).
-  const ownerOptions = canAssignOthers ? (reps.data ?? []) : [{ id: user.id, name: `${user.name} (me)` }];
+  const ownerOptions = canAssignOthers
+    ? (reps.data ?? [])
+    : [{ id: user.id, name: `${user.name} (me)` }];
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="max-w-3xl space-y-6">
       {errorCount > 0 ? (
-        <div role="alert" className="rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3 text-sm text-danger">
+        <div
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3 text-sm text-danger"
+        >
           Please fix {errorCount === 1 ? "1 field" : `${errorCount} fields`} before saving.
         </div>
       ) : null}
@@ -162,7 +167,12 @@ function LeadFormBody() {
       <fieldset className="rounded-lg border bg-card p-5">
         <legend className="px-1 text-sm font-semibold">Customer</legend>
         <div className="mt-2 grid gap-4 sm:grid-cols-2">
-          <FormField label="Customer or business name" required error={errors.customerName} className="sm:col-span-2">
+          <FormField
+            label="Customer or business name"
+            required
+            error={errors.customerName}
+            className="sm:col-span-2"
+          >
             {(field) => (
               <Input
                 {...field}
@@ -174,7 +184,12 @@ function LeadFormBody() {
               />
             )}
           </FormField>
-          <FormField label="Mobile number" required error={errors.phone} hint="10-digit Indian mobile number">
+          <FormField
+            label="Mobile number"
+            required
+            error={errors.phone}
+            hint="10-digit Indian mobile number"
+          >
             {(field) => (
               <Input
                 {...field}
@@ -221,7 +236,16 @@ function LeadFormBody() {
       <fieldset className="rounded-lg border bg-card p-5">
         <legend className="px-1 text-sm font-semibold">Opportunity</legend>
         <div className="mt-2 grid gap-4 sm:grid-cols-2">
-          <FormField label="Interested in" required error={errors.category}>
+          <FormField
+            label="Interested in"
+            required
+            error={errors.category}
+            hint={
+              categories.status === "error" && categories.data === undefined
+                ? "Categories could not be loaded. Reload the page to try again."
+                : undefined
+            }
+          >
             {(field) => (
               <Select
                 {...field}
@@ -241,8 +265,15 @@ function LeadFormBody() {
           </FormField>
           <FormField label="Source" required error={errors.source}>
             {(field) => (
-              <Select {...field} name="source" value={values.source} onChange={(e) => set("source", e.target.value)}>
-                {LEAD_SOURCES.filter((s) => s !== "recommendation" && s !== "website").map((s) => (
+              <Select
+                {...field}
+                name="source"
+                value={values.source}
+                onChange={(e) => set("source", e.target.value)}
+              >
+                {LEAD_SOURCES.filter(
+                  (s) => s !== "recommendation" && s !== "website" && s !== "assistant",
+                ).map((s) => (
                   <option key={s} value={s}>
                     {LEAD_SOURCE_LABELS[s]}
                   </option>
@@ -250,7 +281,11 @@ function LeadFormBody() {
               </Select>
             )}
           </FormField>
-          <FormField label="Estimated value (₹)" error={errors.estimatedValue} hint="Rough budget or expected order value">
+          <FormField
+            label="Estimated value (₹)"
+            error={errors.estimatedValue}
+            hint="Rough budget or expected order value"
+          >
             {(field) => (
               <Input
                 {...field}
@@ -280,9 +315,11 @@ function LeadFormBody() {
             label="Owner"
             error={errors.assignedTo}
             hint={
-              canAssignOthers
-                ? "Leave unassigned to use the shared pool"
-                : "Keep it yourself or put it in the shared pool. Admins can reassign it."
+              canAssignOthers && reps.status === "error" && reps.data === undefined
+                ? "The sales team could not be loaded. Save it unassigned or reload the page."
+                : canAssignOthers
+                  ? "Leave unassigned to use the shared pool"
+                  : "Keep it yourself or put it in the shared pool. Admins can reassign it."
             }
           >
             {(field) => (

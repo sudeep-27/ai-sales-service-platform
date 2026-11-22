@@ -17,10 +17,12 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.ai.recommender import config as scoring
 from app.ai.recommender import engine, rules
 from app.ai.recommender.inputs import QUESTIONNAIRES, parse_inputs
+from app.audit import service as audit
 from app.catalog.models import Category, Product
-from app.core.errors import BusinessRuleError, NotFoundError, PermissionDeniedError
+from app.core.errors import BusinessRuleError, FieldError, NotFoundError, PermissionDeniedError
 from app.core.timeutil import utcnow
 from app.crm import lead_service
 from app.crm.models import Customer, Lead
@@ -30,18 +32,25 @@ from app.inventory import service as inventory
 from app.recommendations import policies
 from app.recommendations.models import RecommendationItem, RecommendationRun
 from app.recommendations.schemas import (
+    AttributeOut,
+    CategorySettings,
     DerivedOut,
     ExcludedProduct,
     FactorOut,
+    FactorSetting,
     QuestionnaireOut,
     QuestionOption,
     QuestionOut,
     QuoteRequest,
     RecommendedProduct,
+    RecommenderSettings,
+    RecommenderSettingsUpdate,
     RunCreate,
     RunDetail,
     RunListItem,
+    WeightOut,
 )
+from app.tenancy import service as tenancy
 
 TopProduct = aliased(Product, name="top_product")
 Creator = aliased(User, name="creator")
@@ -85,6 +94,7 @@ async def questionnaires(session: AsyncSession, principal: Principal) -> list[Qu
                         default=q.default,
                         minimum=q.minimum,
                         maximum=q.maximum,
+                        section=q.section,
                     )
                     for q in form.questions
                 ],
@@ -143,9 +153,110 @@ async def _candidates(
             specifications=p.specifications or {},
             is_stocked=p.is_stocked,
             available=max(stock[p.id].available, 0) if p.is_stocked and p.id in stock else 0,
+            installation_charge=(
+                p.installation_charge if p.installation_required else Decimal("0")
+            ),
         )
         for p in products
     ]
+
+
+async def scoring_config(session: AsyncSession, organization_id: uuid.UUID) -> scoring.Config:
+    """The organisation's scoring configuration (the default ruleset unless overridden)."""
+    stored = await tenancy.organization_setting(session, organization_id, scoring.SETTINGS_KEY)
+    return scoring.from_settings({scoring.SETTINGS_KEY: stored})
+
+
+def _settings_view(config: scoring.Config) -> RecommenderSettings:
+    categories = []
+    for category in rules.SUPPORTED_CATEGORIES:
+        weights = config.weights_for(category)
+        defaults = rules.WEIGHTS[category]
+        labels = rules.FACTOR_LABELS[category]
+        categories.append(
+            CategorySettings(
+                category=category,
+                label=QUESTIONNAIRES[category].title,
+                factors=[
+                    FactorSetting(
+                        key=key,
+                        label=labels[key],
+                        weight=float(weights[key]),
+                        default_weight=defaults[key],
+                    )
+                    for key in defaults
+                ],
+                customised=any(abs(weights[k] - defaults[k]) > 1e-9 for k in defaults),
+            )
+        )
+    return RecommenderSettings(
+        categories=categories,
+        exclude_out_of_stock=config.exclude_out_of_stock,
+        default_exclude_out_of_stock=rules.EXCLUDE_OUT_OF_STOCK,
+        ruleset_version=rules.RULESET_VERSION,
+    )
+
+
+async def get_settings(session: AsyncSession, principal: Principal) -> RecommenderSettings:
+    async with session.begin():
+        return _settings_view(await scoring_config(session, principal.organization_id))
+
+
+async def update_settings(
+    session: AsyncSession, principal: Principal, payload: RecommenderSettingsUpdate
+) -> RecommenderSettings:
+    """Save the organisation's weights and out-of-stock rule (validated; only differences
+    from the defaults are stored). Runs made earlier keep the weights they used."""
+    problems = scoring.settings_problems(payload.weights)
+    if problems:
+        raise BusinessRuleError(
+            "Some weights cannot be used.",
+            code="VALIDATION_ERROR",
+            errors=[
+                FieldError(field=f"weights.{category}", message="; ".join(found))
+                for category, found in problems.items()
+            ],
+        )
+    async with session.begin():
+        current = await scoring_config(session, principal.organization_id)
+        weights = {
+            category: payload.weights.get(category, current.weights_for(category))
+            for category in rules.SUPPORTED_CATEGORIES
+        }
+        stored = scoring.to_settings(weights, payload.exclude_out_of_stock)
+        before = await tenancy.set_organization_setting(
+            session, principal.organization_id, scoring.SETTINGS_KEY, stored
+        )
+        audit.record(
+            session,
+            organization_id=principal.organization_id,
+            action="recommender.settings_updated",
+            entity_type="organization",
+            entity_id=principal.organization_id,
+            actor=principal,
+            before={"recommender": before},
+            after={"recommender": stored},
+        )
+        return _settings_view(scoring.from_settings({scoring.SETTINGS_KEY: stored}))
+
+
+@dataclass(frozen=True, slots=True)
+class RunRef:
+    id: uuid.UUID
+    customer_id: uuid.UUID | None
+    lead_id: uuid.UUID | None
+
+
+async def run_ref(session: AsyncSession, principal: Principal, run_id: uuid.UUID) -> RunRef:
+    """A run the caller may see (404 otherwise), for linking a quotation to it. Runs in the
+    caller's transaction."""
+    row = (
+        await session.execute(_list_query(principal).where(RecommendationRun.id == run_id))
+    ).first()
+    if row is None:
+        raise NotFoundError("Recommendation not found.", code="RECOMMENDATION_NOT_FOUND")
+    run: RecommendationRun = row[0]
+    return RunRef(id=run.id, customer_id=run.customer_id, lead_id=run.lead_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +322,18 @@ def _derived_json(item: engine.Derived) -> dict[str, Any]:
     }
 
 
+def _stock_and_attributes(category: str, candidate: engine.Candidate) -> dict[str, Any]:
+    return {
+        "installation_charge": candidate.installation_charge,
+        "availability": candidate.availability,
+        "available_units": candidate.available if candidate.is_stocked else None,
+        "attributes": [
+            {"key": a.key, "label": a.label, "value": a.value}
+            for a in engine.describe(category, candidate)
+        ],
+    }
+
+
 async def create_run(
     session: AsyncSession, principal: Principal, category_slug: str, payload: RunCreate
 ) -> RunDetail:
@@ -219,7 +342,8 @@ async def create_run(
         category_id, _ = await _category(session, principal.organization_id, category_slug)
         target = await _target(session, principal, payload)
         candidates = await _candidates(session, principal.organization_id, category_id)
-        result = engine.recommend(category_slug, needs, candidates)
+        config = await scoring_config(session, principal.organization_id)
+        result = engine.recommend(category_slug, needs, candidates, config)
         excluded_ids = {e.candidate.product_id for e in result.excluded}
         run = RecommendationRun(
             organization_id=principal.organization_id,
@@ -236,6 +360,8 @@ async def create_run(
             top_product_id=(
                 result.recommendations[0].candidate.product_id if result.recommendations else None
             ),
+            scoring_weights=dict(result.weights),
+            config_source=result.config_source,
             created_by=principal.user_id,
         )
         session.add(run)
@@ -254,6 +380,7 @@ async def create_run(
                     headline=rec.headline,
                     score_breakdown=[_factor_json(f) for f in rec.factors],
                     warnings=list(rec.warnings),
+                    **_stock_and_attributes(category_slug, rec.candidate),
                 )
             )
         for exclusion in result.excluded:
@@ -266,6 +393,7 @@ async def create_run(
                     price_at_run=exclusion.candidate.price,
                     is_excluded=True,
                     exclusion_reasons=list(exclusion.reasons),
+                    **_stock_and_attributes(category_slug, exclusion.candidate),
                 )
             )
         await session.flush()
@@ -385,9 +513,14 @@ async def _detail(session: AsyncSession, principal: Principal, row: Any) -> RunD
             rank=i.rank or 0,
             total_score=float(i.total_score or 0),
             price=i.price_at_run,
+            installation_charge=i.installation_charge,
+            installed_price=i.price_at_run + i.installation_charge,
+            availability=i.availability,
+            available_units=i.available_units,
             headline=i.headline or "",
             factors=[FactorOut.model_validate(f) for f in i.score_breakdown],
             warnings=list(i.warnings),
+            attributes=[AttributeOut.model_validate(a) for a in i.attributes],
         )
         for i in items
         if not i.is_excluded
@@ -399,6 +532,8 @@ async def _detail(session: AsyncSession, principal: Principal, row: Any) -> RunD
                 sku=i.sku_snapshot,
                 name=i.name_snapshot,
                 price=i.price_at_run,
+                installed_price=i.price_at_run + i.installation_charge,
+                availability=i.availability,
                 reasons=list(i.exclusion_reasons),
             )
             for i in items
@@ -418,8 +553,23 @@ async def _detail(session: AsyncSession, principal: Principal, row: Any) -> RunD
         nearest=[] if ranked else excluded[: rules.NEAREST_N],
         engine_version=run.engine_version,
         ruleset_version=run.ruleset_version,
+        weights=_weights(run, ranked),
+        config_source=run.config_source,
         actions=policies.run_actions(principal, run),
     )
+
+
+def _weights(run: RecommendationRun, ranked: list[RecommendedProduct]) -> list[WeightOut]:
+    """The weights the run used (runs before Prompt 6 did not store them; their first
+    recommendation's breakdown still shows them)."""
+    labels = rules.FACTOR_LABELS.get(run.category_slug, {})
+    if run.scoring_weights:
+        pairs = list(run.scoring_weights.items())
+    elif ranked:
+        pairs = [(f.key, f.weight) for f in ranked[0].factors]
+    else:
+        pairs = []
+    return [WeightOut(key=k, label=labels.get(k, k), weight=float(w)) for k, w in pairs]
 
 
 async def get_run(session: AsyncSession, principal: Principal, run_id: uuid.UUID) -> RunDetail:

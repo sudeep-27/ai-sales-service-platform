@@ -123,14 +123,18 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
       await ordersApi.close(o.id);
       toast.success("Order closed", "Installed and fully paid.");
     } catch (error) {
-      toast.error("The order could not be closed", error instanceof Error ? error.message : undefined);
+      toast.error(
+        "The order could not be closed",
+        error instanceof Error ? error.message : undefined,
+      );
     } finally {
       setBusy(false);
       onChanged();
     }
   };
 
-  const showCancelHint = !isCustomer && can(user, "order:cancel") && !has("cancel") && o.status !== "cancelled";
+  const showCancelHint =
+    !isCustomer && can(user, "order:cancel") && !has("cancel") && o.status !== "cancelled";
 
   return (
     <>
@@ -198,11 +202,23 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
                 <caption className="sr-only">Order items</caption>
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
-                    <th scope="col" className="px-5 py-2 font-medium">Product</th>
-                    <th scope="col" className="py-2 pr-3 text-right font-medium">Qty</th>
-                    {!isCustomer ? <th scope="col" className="py-2 pr-3 font-medium">Stock</th> : null}
-                    <th scope="col" className="py-2 pr-3 text-right font-medium">Unit price</th>
-                    <th scope="col" className="py-2 pr-5 text-right font-medium">Amount (incl. tax)</th>
+                    <th scope="col" className="px-5 py-2 font-medium">
+                      Product
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Qty
+                    </th>
+                    {!isCustomer ? (
+                      <th scope="col" className="py-2 pr-3 font-medium">
+                        Stock
+                      </th>
+                    ) : null}
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      Unit price
+                    </th>
+                    <th scope="col" className="py-2 pr-5 text-right font-medium">
+                      Amount (incl. tax)
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -210,9 +226,11 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
                     <tr key={item.line_no} className="border-b align-top last:border-b-0">
                       <td className="px-5 py-2">
                         <p className="font-medium">{item.description_snapshot}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{item.sku_snapshot}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {item.sku_snapshot}
+                        </p>
                       </td>
-                      <td className="py-2 pr-3 text-right tabular">{trim(item.quantity)}</td>
+                      <td className="tabular py-2 pr-3 text-right">{trim(item.quantity)}</td>
                       {!isCustomer ? (
                         <td className="py-2 pr-3 text-xs">
                           {!item.stocked
@@ -224,8 +242,12 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
                                 : "Waiting for stock"}
                         </td>
                       ) : null}
-                      <td className="py-2 pr-3 text-right tabular">{formatMoney(item.unit_price, EXACT)}</td>
-                      <td className="py-2 pr-5 text-right font-medium tabular">{formatMoney(item.line_total, EXACT)}</td>
+                      <td className="tabular py-2 pr-3 text-right">
+                        {formatMoney(item.unit_price, EXACT)}
+                      </td>
+                      <td className="tabular py-2 pr-5 text-right font-medium">
+                        {formatMoney(item.line_total, EXACT)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -233,7 +255,9 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
             </div>
             <dl className="ml-auto max-w-xs space-y-1.5 border-t px-5 py-4 text-sm">
               <Row label="Subtotal" value={formatMoney(o.subtotal, EXACT)} />
-              {o.discount_total !== "0.00" ? <Row label="Discount" value={`−${formatMoney(o.discount_total, EXACT)}`} /> : null}
+              {o.discount_total !== "0.00" ? (
+                <Row label="Discount" value={`−${formatMoney(o.discount_total, EXACT)}`} />
+              ) : null}
               <Row label="Tax (GST)" value={formatMoney(o.tax_total, EXACT)} />
               <Row label="Total" value={formatMoney(o.grand_total, EXACT)} strong />
               <Row label="Paid" value={formatMoney(o.amount_paid, EXACT)} />
@@ -244,7 +268,12 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
             </dl>
           </section>
 
-          <OrderInstallationCard orderId={o.id} orderNumber={o.order_number} orderVersion={o.version} onChanged={onChanged} />
+          <OrderInstallationCard
+            orderId={o.id}
+            orderNumber={o.order_number}
+            orderVersion={o.version}
+            onChanged={onChanged}
+          />
 
           <section aria-labelledby="payments-heading" className="rounded-lg border bg-card">
             <h2 id="payments-heading" className="border-b px-5 py-3 text-sm font-semibold">
@@ -258,11 +287,21 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
                   <caption className="sr-only">Payments for this order</caption>
                   <thead>
                     <tr className="border-b text-left text-xs text-muted-foreground">
-                      <th scope="col" className="px-5 py-2 font-medium">Payment</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Received</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Method</th>
-                      <th scope="col" className="py-2 pr-3 text-right font-medium">Amount</th>
-                      <th scope="col" className="py-2 pr-3 font-medium">Status</th>
+                      <th scope="col" className="px-5 py-2 font-medium">
+                        Payment
+                      </th>
+                      <th scope="col" className="py-2 pr-3 font-medium">
+                        Received
+                      </th>
+                      <th scope="col" className="py-2 pr-3 font-medium">
+                        Method
+                      </th>
+                      <th scope="col" className="py-2 pr-3 text-right font-medium">
+                        Amount
+                      </th>
+                      <th scope="col" className="py-2 pr-3 font-medium">
+                        Status
+                      </th>
                       {has("void_payment") ? (
                         <th scope="col" className="py-2 pr-5">
                           <span className="sr-only">Actions</span>
@@ -275,14 +314,18 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
                       <tr key={p.id} className="border-b align-top last:border-b-0">
                         <td className="px-5 py-2">
                           <p className="font-mono text-xs">{p.payment_number}</p>
-                          {p.reference ? <p className="text-xs text-muted-foreground">Ref: {p.reference}</p> : null}
+                          {p.reference ? (
+                            <p className="text-xs text-muted-foreground">Ref: {p.reference}</p>
+                          ) : null}
                           {!isCustomer && p.recorded_by_name ? (
                             <p className="text-xs text-muted-foreground">by {p.recorded_by_name}</p>
                           ) : null}
                         </td>
                         <td className="py-2 pr-3">{formatDateTime(p.received_at)}</td>
                         <td className="py-2 pr-3">{PAYMENT_METHOD_LABELS[p.method]}</td>
-                        <td className={`py-2 pr-3 text-right tabular ${p.status === "voided" ? "text-muted-foreground line-through" : ""}`}>
+                        <td
+                          className={`tabular py-2 pr-3 text-right ${p.status === "voided" ? "text-muted-foreground line-through" : ""}`}
+                        >
                           {formatMoney(p.amount, EXACT)}
                         </td>
                         <td className="py-2 pr-3">
@@ -290,7 +333,9 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
                           {p.status === "voided" ? (
                             <p className="mt-1 text-xs text-muted-foreground">
                               {p.void_reason}
-                              {p.voided_by_name ? ` (${p.voided_by_name}, ${formatDate(p.voided_at)})` : ""}
+                              {p.voided_by_name
+                                ? ` (${p.voided_by_name}, ${formatDate(p.voided_at)})`
+                                : ""}
                             </p>
                           ) : null}
                         </td>
@@ -319,7 +364,10 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
         </div>
 
         <aside className="space-y-6">
-          <section aria-labelledby="customer-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <section
+            aria-labelledby="customer-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="customer-heading" className="text-sm font-semibold">
               Customer
             </h2>
@@ -335,21 +383,31 @@ function OrderView({ order: o, onChanged }: { order: OrderDetail; onChanged: () 
             <dl className="mt-3 space-y-2 text-sm">
               {o.quotation_id ? (
                 <Fact label="Quotation">
-                  <Link href={`/app/quotations/${o.quotation_id}`} className="font-mono hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/quotations/${o.quotation_id}`}
+                    className="font-mono hover:text-primary hover:underline"
+                  >
                     {o.quotation_number}
-                    {o.quotation_revision && o.quotation_revision > 1 ? ` rev ${o.quotation_revision}` : ""}
+                    {o.quotation_revision && o.quotation_revision > 1
+                      ? ` rev ${o.quotation_revision}`
+                      : ""}
                   </Link>
                 </Fact>
               ) : null}
               {!isCustomer && o.lead_id ? (
                 <Fact label="Lead">
-                  <Link href={`/app/leads/${o.lead_id}`} className="font-mono hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/leads/${o.lead_id}`}
+                    className="font-mono hover:text-primary hover:underline"
+                  >
                     {o.lead_number ?? "Open lead"}
                   </Link>
                 </Fact>
               ) : null}
               <Fact label="Ordered">{formatDateTime(o.created_at)}</Fact>
-              {!isCustomer && o.created_by_name ? <Fact label="Accepted by">{o.created_by_name}</Fact> : null}
+              {!isCustomer && o.created_by_name ? (
+                <Fact label="Accepted by">{o.created_by_name}</Fact>
+              ) : null}
             </dl>
           </section>
         </aside>
@@ -413,8 +471,8 @@ function OrderNotice({ order: o, isCustomer }: { order: OrderDetail; isCustomer:
   if (o.status === "awaiting_stock") {
     return (
       <div className="mb-6 rounded-lg border border-warning/30 bg-warning-subtle px-4 py-3 text-sm">
-        Waiting for stock: some items were not available when the quotation was accepted, so nothing has been reserved
-        yet. Once stock arrives, use “Try to reserve stock”.
+        Waiting for stock: some items were not available when the quotation was accepted, so nothing
+        has been reserved yet. Once stock arrives, use “Try to reserve stock”.
       </div>
     );
   }
@@ -430,7 +488,9 @@ function OrderNotice({ order: o, isCustomer }: { order: OrderDetail; isCustomer:
               ? "Fully paid, so the order can be closed. "
               : "Close the order once the balance is paid. "}
         <Link href="/app/assets" className="font-medium underline">
-          {isCustomer ? "See your products and warranties" : "See the installed products and warranties"}
+          {isCustomer
+            ? "See your products and warranties"
+            : "See the installed products and warranties"}
         </Link>
       </div>
     );
@@ -458,7 +518,12 @@ function RecordPaymentDialog({
 }) {
   const toast = useToast();
   const today = todayInputValue(useNow());
-  const [values, setValues] = useState<PaymentFormValues>({ amount: "", method: "", reference: "", receivedOn: today });
+  const [values, setValues] = useState<PaymentFormValues>({
+    amount: "",
+    method: "",
+    reference: "",
+    receivedOn: today,
+  });
   const [errors, setErrors] = useState<PaymentFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -471,8 +536,15 @@ function RecordPaymentDialog({
     if (Object.keys(found).length > 0) return;
     setSaving(true);
     try {
-      const payment = await ordersApi.recordPayment(order.id, toPaymentInput(values, today), idempotencyKey);
-      toast.success(`Payment ${payment.payment_number} recorded`, "The customer has been notified.");
+      const payment = await ordersApi.recordPayment(
+        order.id,
+        toPaymentInput(values, today),
+        idempotencyKey,
+      );
+      toast.success(
+        `Payment ${payment.payment_number} recorded`,
+        "The customer has been notified.",
+      );
       onSaved();
     } catch (error) {
       setSaving(false);
@@ -507,7 +579,12 @@ function RecordPaymentDialog({
         <FormField label="Amount (₹)" required error={errors.amount}>
           {(control) => (
             <div className="space-y-1">
-              <Input {...control} inputMode="decimal" value={values.amount} onChange={(e) => set({ amount: e.target.value })} />
+              <Input
+                {...control}
+                inputMode="decimal"
+                value={values.amount}
+                onChange={(e) => set({ amount: e.target.value })}
+              />
               <button
                 type="button"
                 className="text-xs text-primary hover:underline"
@@ -520,7 +597,11 @@ function RecordPaymentDialog({
         </FormField>
         <FormField label="Method" required error={errors.method}>
           {(control) => (
-            <Select {...control} value={values.method} onChange={(e) => set({ method: e.target.value as PaymentMethod | "" })}>
+            <Select
+              {...control}
+              value={values.method}
+              onChange={(e) => set({ method: e.target.value as PaymentMethod | "" })}
+            >
               <option value="">Choose…</option>
               {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -532,12 +613,27 @@ function RecordPaymentDialog({
         </FormField>
         <FormField label="Date received" required error={errors.receivedOn}>
           {(control) => (
-            <Input {...control} type="date" max={today} value={values.receivedOn} onChange={(e) => set({ receivedOn: e.target.value })} />
+            <Input
+              {...control}
+              type="date"
+              max={today}
+              value={values.receivedOn}
+              onChange={(e) => set({ receivedOn: e.target.value })}
+            />
           )}
         </FormField>
-        <FormField label="Reference" error={errors.reference} hint="UPI or bank reference, cheque number. Never a card number.">
+        <FormField
+          label="Reference"
+          error={errors.reference}
+          hint="UPI or bank reference, cheque number. Never a card number."
+        >
           {(control) => (
-            <Input {...control} maxLength={120} value={values.reference} onChange={(e) => set({ reference: e.target.value })} />
+            <Input
+              {...control}
+              maxLength={120}
+              value={values.reference}
+              onChange={(e) => set({ reference: e.target.value })}
+            />
           )}
         </FormField>
       </div>

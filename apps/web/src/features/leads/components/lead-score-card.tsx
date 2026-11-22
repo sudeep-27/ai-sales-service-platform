@@ -16,7 +16,9 @@ export function LeadScoreCard({ score }: { score: LeadScore }) {
         <LeadScoreBadge score={score.score} band={score.band} />
       </div>
       {score.reasons.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">No scoring signals yet — log activity to build a picture.</p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          No scoring signals yet — log activity to build a picture.
+        </p>
       ) : (
         <ul className="mt-3 space-y-2">
           {score.reasons.map((reason) => (

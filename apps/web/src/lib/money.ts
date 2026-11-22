@@ -22,5 +22,7 @@ export function fromPaise(paise: bigint): string {
 
 /** Sum decimal-string amounts exactly; nulls are skipped. */
 export function sumMoney(amounts: readonly (string | null)[]): string {
-  return fromPaise(amounts.reduce<bigint>((total, a) => (a === null ? total : total + toPaise(a)), 0n));
+  return fromPaise(
+    amounts.reduce<bigint>((total, a) => (a === null ? total : total + toPaise(a)), 0n),
+  );
 }

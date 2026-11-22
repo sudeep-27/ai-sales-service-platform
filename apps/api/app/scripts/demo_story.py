@@ -161,6 +161,7 @@ class Deal:
     order: dict[str, Any] = field(default_factory=dict)
     visit: dict[str, Any] = field(default_factory=dict)
     product_id: str | None = None
+    run_id: str | None = None
 
 
 def plan_deal(t: Timeline, cast: Cast, deal: Deal) -> None:
@@ -228,6 +229,7 @@ def plan_deal(t: Timeline, cast: Cast, deal: Deal) -> None:
             f"/recommendations/{deal.category}/runs",
             {"inputs": deal.inputs, "lead_id": deal.lead["id"]},
         )
+        deal.run_id = run["id"]
         top = next(
             (r for r in run["recommendations"] if r["sku"] in cast.products),
             None,
@@ -245,6 +247,7 @@ def plan_deal(t: Timeline, cast: Cast, deal: Deal) -> None:
             {
                 "customer_id": deal.lead["customer_id"],
                 "lead_id": deal.lead["id"],
+                "recommendation_run_id": deal.run_id,
                 "items": [
                     {
                         "product_id": product_id,
@@ -638,6 +641,7 @@ def plan_ravi(t: Timeline, cast: Cast) -> Deal:
 
     async def wizard() -> None:
         run = await call(ravi, "POST", "/recommendations/purifier/runs", {"inputs": deal.inputs})
+        deal.run_id = run["id"]
         top = next((r for r in run["recommendations"] if r["sku"] in cast.products), None)
         deal.product_id = top["product_id"] if top else cast.products[deal.fallback_sku]
         run = await call(
@@ -663,6 +667,7 @@ def plan_ravi(t: Timeline, cast: Cast) -> Deal:
             {
                 "customer_id": deal.lead["customer_id"],
                 "lead_id": deal.lead["id"],
+                "recommendation_run_id": deal.run_id,
                 "items": [{"product_id": deal.product_id, "quantity": "1"}],
             },
         )

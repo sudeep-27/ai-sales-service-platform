@@ -81,6 +81,10 @@ async def test_the_story_plays_once_and_shows_in_the_reports(migrated_database: 
     assert recommendations["runs"] >= 7
     assert recommendations["quote_requests"] == 1
     assert recommendations["won_from_recommendations"] == 1
+    # every quotation in the story was prepared from a recommendation
+    assert recommendations["quotations_from_runs"] == 9
+    assert recommendations["orders_from_runs"] == 7
+    assert recommendations["quoted_top_three"] + recommendations["quoted_not_recommended"] == 9
     assert report["forecast"]["months_with_orders"] >= 4
 
     # the hazard ticket raised two hours ago is P1 and waiting for its technician

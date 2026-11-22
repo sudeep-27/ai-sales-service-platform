@@ -2013,3 +2013,63 @@ async def ticket_visits(
         _list_item(principal, v, names[v.customer_id], refs[v.id], crew.get(v.id, []))
         for v in visible
     ], has_open
+
+
+# ------------------------------------------------------------------ feedback subjects
+
+
+@dataclass(frozen=True, slots=True)
+class FinishedInstallation:
+    """A completed installation visit of the signed-in customer."""
+
+    id: uuid.UUID
+    reference: str
+    title: str
+    customer_id: uuid.UUID
+    technician_id: uuid.UUID | None
+    finished_at: datetime
+    link: str
+
+
+async def finished_installations_for_customer(
+    session: AsyncSession, principal: Principal, visit_id: uuid.UUID | None = None
+) -> list[FinishedInstallation]:
+    """The customer's completed installation visits (one, when `visit_id` is given), in the
+    caller's transaction. Staff get none: feedback comes from customers."""
+    if not principal.is_customer or principal.customer_id is None:
+        return []
+    query = (
+        select(Appointment, Order.order_number)
+        .outerjoin(Order, Order.id == Appointment.order_id)
+        .where(
+            Appointment.organization_id == principal.organization_id,
+            Appointment.customer_id == principal.customer_id,
+            Appointment.type == VisitType.INSTALLATION.value,
+            Appointment.status == VisitStatus.COMPLETED.value,
+        )
+    )
+    if visit_id is not None:
+        query = query.where(Appointment.id == visit_id)
+    rows = (await session.execute(query.order_by(Appointment.completed_at.desc()).limit(50))).all()
+    leads: dict[uuid.UUID, uuid.UUID] = {}
+    if rows:
+        for appointment_id, technician_id in (
+            await session.execute(
+                select(AppointmentTechnician.appointment_id, AppointmentTechnician.technician_id)
+                .where(AppointmentTechnician.appointment_id.in_([a.id for a, _ in rows]))
+                .order_by(AppointmentTechnician.appointment_id, AppointmentTechnician.created_at)
+            )
+        ).tuples():
+            leads.setdefault(appointment_id, technician_id)
+    return [
+        FinishedInstallation(
+            id=visit.id,
+            reference=visit.appointment_number,
+            title=f"Installation for order {order_number}" if order_number else "Installation",
+            customer_id=visit.customer_id,
+            technician_id=leads.get(visit.id),
+            finished_at=visit.completed_at or visit.updated_at,
+            link=f"/app/orders/{visit.order_id}" if visit.order_id else "/app/assets",
+        )
+        for visit, order_number in rows
+    ]

@@ -119,7 +119,9 @@ export function toApiParams(query: OrderQuery): URLSearchParams {
 
 export function hasActiveOrderFilters(query: OrderQuery): boolean {
   return (
-    query.q.trim() !== "" || query.status !== DEFAULT_ORDER_QUERY.status || query.payment !== DEFAULT_ORDER_QUERY.payment
+    query.q.trim() !== "" ||
+    query.status !== DEFAULT_ORDER_QUERY.status ||
+    query.payment !== DEFAULT_ORDER_QUERY.payment
   );
 }
 
@@ -142,15 +144,22 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  * `balanceDue` comes from the server and is only used to warn early; the server checks the
  * amount again when the payment is recorded.
  */
-export function validatePayment(values: PaymentFormValues, balanceDue: string, today: string): PaymentFormErrors {
+export function validatePayment(
+  values: PaymentFormValues,
+  balanceDue: string,
+  today: string,
+): PaymentFormErrors {
   const errors: PaymentFormErrors = {};
   const amount = values.amount.trim().replaceAll(",", "");
   if (!amount) errors.amount = "Enter the amount received.";
-  else if (!MONEY.test(amount)) errors.amount = "Enter rupees, or rupees and paise (e.g. 25000 or 25000.50).";
+  else if (!MONEY.test(amount))
+    errors.amount = "Enter rupees, or rupees and paise (e.g. 25000 or 25000.50).";
   else if (toPaise(amount) <= 0n) errors.amount = "The amount must be more than zero.";
-  else if (toPaise(amount) > toPaise(balanceDue)) errors.amount = "This is more than the balance due.";
+  else if (toPaise(amount) > toPaise(balanceDue))
+    errors.amount = "This is more than the balance due.";
   if (!values.method) errors.method = "Choose how the money was paid.";
-  if (values.reference.trim().length > 120) errors.reference = "Keep the reference under 120 characters.";
+  if (values.reference.trim().length > 120)
+    errors.reference = "Keep the reference under 120 characters.";
   if (!DATE.test(values.receivedOn)) errors.receivedOn = "Enter the date the money was received.";
   else if (values.receivedOn > today) errors.receivedOn = "The date cannot be in the future.";
   return errors;
@@ -162,7 +171,10 @@ export function toPaymentInput(values: PaymentFormValues, today: string): Paymen
     amount: values.amount.trim().replaceAll(",", ""),
     method: values.method as PaymentMethod,
     reference: values.reference.trim() || null,
-    received_at: values.receivedOn === today ? null : new Date(`${values.receivedOn}T12:00:00+05:30`).toISOString(),
+    received_at:
+      values.receivedOn === today
+        ? null
+        : new Date(`${values.receivedOn}T12:00:00+05:30`).toISOString(),
   };
 }
 

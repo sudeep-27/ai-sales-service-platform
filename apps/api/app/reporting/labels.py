@@ -7,6 +7,7 @@ from typing import Final
 LEAD_SOURCES: Final[dict[str, str]] = {
     "website": "Website",
     "recommendation": "Recommendation",
+    "assistant": "Assistant",
     "phone": "Phone",
     "walk_in": "Walk-in",
     "referral": "Referral",

@@ -29,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { searchProducts } from "@/features/catalog/api";
 import { visitsApi } from "@/features/fieldservice/api";
 import { ScheduleDialog } from "@/features/fieldservice/components/schedule-dialog";
+import { JobFeedbackCard } from "@/features/feedback/components/feedback-cards";
 import { useSession } from "@/features/session/session-provider";
 import { ApiError } from "@/lib/api/errors";
 import type { ProductListItem } from "@/lib/api/types";
@@ -36,7 +37,13 @@ import { formatDate, formatDateTime, formatMoney, formatWindow } from "@/lib/for
 import { useAsync } from "@/lib/use-async";
 import { useNow } from "@/lib/use-now";
 
-import { ticketsApi, type TicketAction, type TicketCategory, type TicketDetail, type TicketPriority } from "../api";
+import {
+  ticketsApi,
+  type TicketAction,
+  type TicketCategory,
+  type TicketDetail,
+  type TicketPriority,
+} from "../api";
 import {
   CATEGORY_LABELS,
   PRIORITIES,
@@ -48,6 +55,7 @@ import {
   slaText,
   triageSourceLabel,
 } from "../query";
+import { TechnicianBriefCard, TicketGuidanceCard } from "./ticket-guidance";
 
 const EXACT = { exact: true } as const;
 
@@ -59,7 +67,9 @@ export function TicketDetailPage({ id }: { id: string }) {
     { label: ticket.data?.ticket_number ?? "Ticket" },
   ];
   if (ticket.status === "error" && !ticket.data) {
-    const notFound = ticket.error instanceof ApiError && (ticket.error.status === 404 || ticket.error.status === 403);
+    const notFound =
+      ticket.error instanceof ApiError &&
+      (ticket.error.status === 404 || ticket.error.status === 403);
     return (
       <>
         <PageHeader title={notFound ? "Ticket not found" : "Ticket"} breadcrumbs={crumbs} />
@@ -90,7 +100,8 @@ export function TicketDetailPage({ id }: { id: string }) {
   return <TicketView ticket={ticket.data} crumbs={crumbs} onChanged={ticket.reload} />;
 }
 
-type DialogName = "assign" | "hold" | "resolve" | "reopen" | "close_unresolved" | "part" | "edit" | "visit" | null;
+type DialogName =
+  "assign" | "hold" | "resolve" | "reopen" | "close_unresolved" | "part" | "edit" | "visit" | null;
 
 function TicketView({
   ticket: t,
@@ -161,13 +172,21 @@ function TicketView({
               </Button>
             ) : null}
             {has("assign") ? (
-              <Button variant={t.assigned_to ? "outline" : "default"} onClick={() => setDialog("assign")}>
+              <Button
+                variant={t.assigned_to ? "outline" : "default"}
+                onClick={() => setDialog("assign")}
+              >
                 <UserPlus aria-hidden />
                 {t.assigned_to ? "Reassign" : "Assign"}
               </Button>
             ) : null}
             {has("start") ? (
-              <Button disabled={busy} onClick={() => run(() => ticketsApi.start(t.id), "Work started", "The customer has been told.")}>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  run(() => ticketsApi.start(t.id), "Work started", "The customer has been told.")
+                }
+              >
                 <Play aria-hidden />
                 Start work
               </Button>
@@ -179,7 +198,10 @@ function TicketView({
               </Button>
             ) : null}
             {has("resume") ? (
-              <Button disabled={busy} onClick={() => run(() => ticketsApi.resume(t.id), "Work resumed")}>
+              <Button
+                disabled={busy}
+                onClick={() => run(() => ticketsApi.resume(t.id), "Work resumed")}
+              >
                 <Play aria-hidden />
                 Resume
               </Button>
@@ -203,13 +225,21 @@ function TicketView({
               </Button>
             ) : null}
             {has("confirm") ? (
-              <Button disabled={busy} onClick={() => run(() => ticketsApi.confirm(t.id), "Thank you!", "The ticket is closed.")}>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  run(() => ticketsApi.confirm(t.id), "Thank you!", "The ticket is closed.")
+                }
+              >
                 <CircleCheck aria-hidden />
                 Yes, it is fixed
               </Button>
             ) : null}
             {has("close") ? (
-              <Button disabled={busy} onClick={() => run(() => ticketsApi.close(t.id, null), "Ticket closed")}>
+              <Button
+                disabled={busy}
+                onClick={() => run(() => ticketsApi.close(t.id, null), "Ticket closed")}
+              >
                 <CircleCheck aria-hidden />
                 Close
               </Button>
@@ -222,7 +252,10 @@ function TicketView({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-6">
-          <section aria-labelledby="problem-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <section
+            aria-labelledby="problem-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="problem-heading" className="text-sm font-semibold">
               {CATEGORY_LABELS[t.category]}
             </h2>
@@ -241,20 +274,26 @@ function TicketView({
               ) : (
                 <ul className="divide-y">
                   {t.parts.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                    <li
+                      key={p.id}
+                      className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+                    >
                       <div className="min-w-0">
                         <p className="font-medium">
                           {p.quantity} × {p.description}
                         </p>
                         <p className="font-mono text-xs text-muted-foreground">
                           {p.sku}
-                          {p.recorded_by_name ? ` · ${p.recorded_by_name}` : ""} · {formatDate(p.created_at)}
+                          {p.recorded_by_name ? ` · ${p.recorded_by_name}` : ""} ·{" "}
+                          {formatDate(p.created_at)}
                         </p>
                       </div>
                       <p className="text-right text-xs">
                         {p.chargeable ? "Chargeable" : "Covered"}
                         {p.unit_price !== null && p.chargeable ? (
-                          <span className="block tabular">{formatMoney(p.unit_price, EXACT)} each + tax</span>
+                          <span className="tabular block">
+                            {formatMoney(p.unit_price, EXACT)} each + tax
+                          </span>
                         ) : null}
                       </p>
                     </li>
@@ -271,12 +310,26 @@ function TicketView({
               ticket={t}
               busy={busy}
               onApply={() =>
-                run(() => ticketsApi.applyTriage(t.id, t.version), "Suggestion applied", "Category and priority updated.")
+                run(
+                  () => ticketsApi.applyTriage(t.id, t.version),
+                  "Suggestion applied",
+                  "Category and priority updated.",
+                )
               }
               onRerun={() => run(() => ticketsApi.rerunTriage(t.id), "Suggestion updated")}
             />
           ) : null}
-          <section aria-labelledby="customer-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <JobFeedbackCard
+            subjectType="ticket"
+            subjectId={t.id}
+            finished={t.status === "resolved" || t.status === "closed"}
+          />
+          <TicketGuidanceCard ticketId={t.id} refreshKey={t.version} />
+          {!isCustomer ? <TechnicianBriefCard ticketId={t.id} refreshKey={t.version} /> : null}
+          <section
+            aria-labelledby="customer-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="customer-heading" className="text-sm font-semibold">
               {isCustomer ? "Your details" : "Customer"}
             </h2>
@@ -292,7 +345,10 @@ function TicketView({
             ) : null}
           </section>
 
-          <section aria-labelledby="product-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <section
+            aria-labelledby="product-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="product-heading" className="text-sm font-semibold">
               Product
             </h2>
@@ -301,27 +357,37 @@ function TicketView({
                 {isTechnician ? (
                   <p className="mt-2 font-medium">{t.asset.product_name}</p>
                 ) : (
-                  <Link href={`/app/assets/${t.asset.id}`} className="mt-2 block font-medium hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/assets/${t.asset.id}`}
+                    className="mt-2 block font-medium hover:text-primary hover:underline"
+                  >
                     {t.asset.product_name}
                   </Link>
                 )}
                 <p className="font-mono text-xs text-muted-foreground">
-                  {t.asset.serial_numbers.length > 0 ? t.asset.serial_numbers.join(", ") : t.asset.sku}
+                  {t.asset.serial_numbers.length > 0
+                    ? t.asset.serial_numbers.join(", ")
+                    : t.asset.sku}
                 </p>
                 <p className="mt-2 text-xs whitespace-pre-line">{t.asset.site_address}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
                   Installed {formatDate(t.asset.installed_on)}
-                  {t.asset.warranty_ends_on ? ` · warranty until ${formatDate(t.asset.warranty_ends_on)}` : ""}
+                  {t.asset.warranty_ends_on
+                    ? ` · warranty until ${formatDate(t.asset.warranty_ends_on)}`
+                    : ""}
                 </p>
               </>
             ) : (
               <p className="mt-2 text-muted-foreground">Not linked to an installed product.</p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
-              <StatusBadge status={t.warranty_status === "unknown" ? "warranty_unknown" : t.warranty_status} />
+              <StatusBadge
+                status={t.warranty_status === "unknown" ? "warranty_unknown" : t.warranty_status}
+              />
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Checked when the ticket was raised: {WARRANTY_LABELS[t.warranty_status].toLowerCase()}.
+              Checked when the ticket was raised: {WARRANTY_LABELS[t.warranty_status].toLowerCase()}
+              .
             </p>
             {!isTechnician ? (
               <p className="mt-2 text-xs">
@@ -330,29 +396,41 @@ function TicketView({
                     ? `Chargeable: ${formatMoney(t.charge_amount, EXACT)}`
                     : "Chargeable work (amount to be confirmed)"
                   : "No charge for this work"}
-                {t.parts_value && t.parts_value !== "0.00" ? ` · parts ${formatMoney(t.parts_value, EXACT)} + tax` : ""}
+                {t.parts_value && t.parts_value !== "0.00"
+                  ? ` · parts ${formatMoney(t.parts_value, EXACT)} + tax`
+                  : ""}
               </p>
             ) : null}
           </section>
 
           {!isCustomer ? (
-            <section aria-labelledby="sla-heading" className="rounded-lg border bg-card p-5 text-sm">
+            <section
+              aria-labelledby="sla-heading"
+              className="rounded-lg border bg-card p-5 text-sm"
+            >
               <h2 id="sla-heading" className="text-sm font-semibold">
                 Service level
               </h2>
               <div className="mt-2 flex items-center gap-2">
                 <StatusBadge status={slaBadge(t.sla_state)} />
-                <span className="text-xs text-muted-foreground">{slaText(t.sla_due_at, t.sla_state, now)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {slaText(t.sla_due_at, t.sla_state, now)}
+                </span>
               </div>
               <dl className="mt-3 space-y-2">
                 <Fact label="Resolve by">{formatDateTime(t.sla_due_at)}</Fact>
-                <Fact label="First response">{t.first_response_at ? formatDateTime(t.first_response_at) : "Not yet"}</Fact>
+                <Fact label="First response">
+                  {t.first_response_at ? formatDateTime(t.first_response_at) : "Not yet"}
+                </Fact>
                 <Fact label="Assigned to">{t.assignee_name ?? "Nobody yet"}</Fact>
                 <Fact label="Raised via">{t.channel}</Fact>
               </dl>
             </section>
           ) : (
-            <section aria-labelledby="who-heading" className="rounded-lg border bg-card p-5 text-sm">
+            <section
+              aria-labelledby="who-heading"
+              className="rounded-lg border bg-card p-5 text-sm"
+            >
               <h2 id="who-heading" className="text-sm font-semibold">
                 Looking after it
               </h2>
@@ -360,7 +438,10 @@ function TicketView({
             </section>
           )}
 
-          <section aria-labelledby="visits-heading" className="rounded-lg border bg-card p-5 text-sm">
+          <section
+            aria-labelledby="visits-heading"
+            className="rounded-lg border bg-card p-5 text-sm"
+          >
             <h2 id="visits-heading" className="text-sm font-semibold">
               Visits
             </h2>
@@ -371,12 +452,17 @@ function TicketView({
                 {t.visits.map((v) => (
                   <li key={v.id} className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link href={`/app/jobs/${v.id}`} className="font-medium hover:text-primary hover:underline">
+                      <Link
+                        href={`/app/jobs/${v.id}`}
+                        className="font-medium hover:text-primary hover:underline"
+                      >
                         {formatWindow(v.scheduled_start, v.scheduled_end)}
                       </Link>
                       <p className="text-xs text-muted-foreground">
                         {v.appointment_number}
-                        {v.technicians.length ? ` · ${v.technicians.map((x) => x.full_name).join(", ")}` : ""}
+                        {v.technicians.length
+                          ? ` · ${v.technicians.map((x) => x.full_name).join(", ")}`
+                          : ""}
                       </p>
                     </div>
                     <StatusBadge status={v.status} />
@@ -389,7 +475,11 @@ function TicketView({
       </div>
 
       {dialog === "assign" ? (
-        <AssignDialog ticket={t} onClose={() => setDialog(null)} onDone={() => closeDialog("Technician assigned")} />
+        <AssignDialog
+          ticket={t}
+          onClose={() => setDialog(null)}
+          onDone={() => closeDialog("Technician assigned")}
+        />
       ) : null}
       {dialog === "hold" ? (
         <ReasonDialog
@@ -452,10 +542,18 @@ function TicketView({
         />
       ) : null}
       {dialog === "part" ? (
-        <PartDialog ticket={t} onClose={() => setDialog(null)} onDone={() => closeDialog("Part recorded and taken out of stock")} />
+        <PartDialog
+          ticket={t}
+          onClose={() => setDialog(null)}
+          onDone={() => closeDialog("Part recorded and taken out of stock")}
+        />
       ) : null}
       {dialog === "edit" ? (
-        <EditDialog ticket={t} onClose={() => setDialog(null)} onDone={() => closeDialog("Ticket updated")} />
+        <EditDialog
+          ticket={t}
+          onClose={() => setDialog(null)}
+          onDone={() => closeDialog("Ticket updated")}
+        />
       ) : null}
       {dialog === "visit" ? (
         <ScheduleDialog
@@ -479,7 +577,11 @@ function TicketNotice({ ticket: t, isCustomer }: { ticket: TicketDetail; isCusto
       <div className="mb-6 rounded-lg border border-success/30 bg-success-subtle px-4 py-3 text-sm">
         <p className="font-medium">Resolved {formatDateTime(t.resolved_at)}</p>
         <p className="mt-1 whitespace-pre-line">{t.resolution_notes}</p>
-        {isCustomer ? <p className="mt-2">Is it working now? Confirm below, or tell us it is still not fixed.</p> : null}
+        {isCustomer ? (
+          <p className="mt-2">
+            Is it working now? Confirm below, or tell us it is still not fixed.
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -487,13 +589,18 @@ function TicketNotice({ ticket: t, isCustomer }: { ticket: TicketDetail; isCusto
     return (
       <div className="mb-6 rounded-lg border bg-secondary/40 px-4 py-3 text-sm">
         <p className="font-medium">Closed {formatDateTime(t.closed_at)}</p>
-        {t.resolution_notes ? <p className="mt-1 whitespace-pre-line">{t.resolution_notes}</p> : null}
+        {t.resolution_notes ? (
+          <p className="mt-1 whitespace-pre-line">{t.resolution_notes}</p>
+        ) : null}
       </div>
     );
   }
   if (!isCustomer && t.sla_state === "breached") {
     return (
-      <div role="alert" className="mb-6 rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3 text-sm">
+      <div
+        role="alert"
+        className="mb-6 rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3 text-sm"
+      >
         Past its service-level deadline ({formatDateTime(t.sla_due_at)}).
       </div>
     );
@@ -537,11 +644,16 @@ function Timeline({ ticket: t, onChanged }: { ticket: TicketDetail; onChanged: (
       </h2>
       <ol className="divide-y">
         {t.events.map((e) => (
-          <li key={e.id} className={`px-5 py-3 text-sm ${e.is_internal ? "bg-warning-subtle/40" : ""}`}>
+          <li
+            key={e.id}
+            className={`px-5 py-3 text-sm ${e.is_internal ? "bg-warning-subtle/40" : ""}`}
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className={e.event_type === "comment" ? "font-medium" : "text-muted-foreground"}>
                 {describeEvent(e)}
-                {e.is_internal ? <span className="ml-2 text-xs font-medium text-warning">Internal</span> : null}
+                {e.is_internal ? (
+                  <span className="ml-2 text-xs font-medium text-warning">Internal</span>
+                ) : null}
               </p>
               <time dateTime={e.created_at} className="text-xs text-muted-foreground">
                 {formatDateTime(e.created_at)}
@@ -553,7 +665,9 @@ function Timeline({ ticket: t, onChanged }: { ticket: TicketDetail; onChanged: (
       </ol>
       {canComment ? (
         <div className="space-y-2 border-t px-5 py-4">
-          <Label htmlFor="ticket-reply">{isCustomer ? "Reply" : internal ? "Internal note" : "Reply to the customer"}</Label>
+          <Label htmlFor="ticket-reply">
+            {isCustomer ? "Reply" : internal ? "Internal note" : "Reply to the customer"}
+          </Label>
           <Textarea
             id="ticket-reply"
             rows={3}
@@ -566,7 +680,11 @@ function Timeline({ ticket: t, onChanged }: { ticket: TicketDetail; onChanged: (
           <div className="flex flex-wrap items-center justify-between gap-2">
             {canNote ? (
               <span className="flex items-center gap-2">
-                <Checkbox id="ticket-internal" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
+                <Checkbox
+                  id="ticket-internal"
+                  checked={internal}
+                  onChange={(e) => setInternal(e.target.checked)}
+                />
                 <Label htmlFor="ticket-internal" className="font-normal">
                   Internal note (staff only)
                 </Label>
@@ -584,7 +702,15 @@ function Timeline({ ticket: t, onChanged }: { ticket: TicketDetail; onChanged: (
   );
 }
 
-function AssignDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose: () => void; onDone: () => void }) {
+function AssignDialog({
+  ticket,
+  onClose,
+  onDone,
+}: {
+  ticket: TicketDetail;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const technicians = useAsync(() => visitsApi.technicians(), []);
   const [choice, setChoice] = useState(ticket.assigned_to ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -636,14 +762,25 @@ function AssignDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClo
   );
 }
 
-function PartDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose: () => void; onDone: () => void }) {
+function PartDialog({
+  ticket,
+  onClose,
+  onDone,
+}: {
+  ticket: TicketDetail;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<ProductListItem | null>(null);
   const [quantity, setQuantity] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const term = q.trim();
-  const results = useAsync(() => (term.length >= 2 ? searchProducts(term) : Promise.resolve(null)), [term]);
+  const results = useAsync(
+    () => (term.length >= 2 ? searchProducts(term) : Promise.resolve(null)),
+    [term],
+  );
   const stocked = (results.data?.items ?? []).filter((p) => p.in_stock !== null);
 
   const save = async () => {
@@ -697,7 +834,10 @@ function PartDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose
         <div className="space-y-2">
           <Label htmlFor="part-search">Part</Label>
           <div className="relative">
-            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
             <Input
               id="part-search"
               className="pl-8"
@@ -725,7 +865,11 @@ function PartDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose
                         <span className="font-mono text-xs text-muted-foreground">{p.sku}</span>
                       </span>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {typeof p.available === "number" ? `${p.available} free` : p.in_stock ? "In stock" : "Out of stock"}
+                        {typeof p.available === "number"
+                          ? `${p.available} free`
+                          : p.in_stock
+                            ? "In stock"
+                            : "Out of stock"}
                       </span>
                     </button>
                   </li>
@@ -739,7 +883,12 @@ function PartDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose
       )}
       <FormField label="Units" required>
         {(control) => (
-          <Input {...control} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          <Input
+            {...control}
+            inputMode="numeric"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
         )}
       </FormField>
       {error ? (
@@ -751,7 +900,15 @@ function PartDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose
   );
 }
 
-function EditDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose: () => void; onDone: () => void }) {
+function EditDialog({
+  ticket,
+  onClose,
+  onDone,
+}: {
+  ticket: TicketDetail;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [priority, setPriority] = useState<TicketPriority>(ticket.priority);
   const [category, setCategory] = useState<TicketCategory>(ticket.category);
   const [chargeable, setChargeable] = useState(ticket.is_chargeable);
@@ -798,7 +955,11 @@ function EditDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose
     >
       <FormField label="Problem type" required>
         {(control) => (
-          <Select {...control} value={category} onChange={(e) => setCategory(e.target.value as TicketCategory)}>
+          <Select
+            {...control}
+            value={category}
+            onChange={(e) => setCategory(e.target.value as TicketCategory)}
+          >
             {(Object.keys(CATEGORY_LABELS) as TicketCategory[]).map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_LABELS[c]}
@@ -809,7 +970,11 @@ function EditDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose
       </FormField>
       <FormField label="Priority" required>
         {(control) => (
-          <Select {...control} value={priority} onChange={(e) => setPriority(e.target.value as TicketPriority)}>
+          <Select
+            {...control}
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as TicketPriority)}
+          >
             {PRIORITIES.map((p) => (
               <option key={p} value={p}>
                 {PRIORITY_LABELS[p]}
@@ -819,12 +984,19 @@ function EditDialog({ ticket, onClose, onDone }: { ticket: TicketDetail; onClose
         )}
       </FormField>
       <div className="flex items-center gap-2">
-        <Checkbox id="ticket-chargeable" checked={chargeable} onChange={(e) => setChargeable(e.target.checked)} />
+        <Checkbox
+          id="ticket-chargeable"
+          checked={chargeable}
+          onChange={(e) => setChargeable(e.target.checked)}
+        />
         <Label htmlFor="ticket-chargeable" className="font-normal">
           Charge the customer for this work (untick for warranty or goodwill)
         </Label>
       </div>
-      <FormField label="Charge (₹, incl. tax)" hint="Visit fee and parts. Payment is collected outside the system.">
+      <FormField
+        label="Charge (₹, incl. tax)"
+        hint="Visit fee and parts. Payment is collected outside the system."
+      >
         {(control) => (
           <Input
             {...control}
@@ -875,14 +1047,21 @@ function TriageCard({
         <h2 id="triage-heading" className="text-sm font-semibold">
           Suggested triage
         </h2>
-        {triage ? <span className="text-xs text-muted-foreground">{triageSourceLabel(triage)}</span> : null}
+        {triage ? (
+          <span className="text-xs text-muted-foreground">{triageSourceLabel(triage)}</span>
+        ) : null}
       </div>
       {!triage ? (
-        <p className="mt-2 text-muted-foreground">No suggestion yet. It appears a few seconds after the ticket is raised.</p>
+        <p className="mt-2 text-muted-foreground">
+          No suggestion yet. It appears a few seconds after the ticket is raised.
+        </p>
       ) : (
         <>
           {triage.safety_terms.length > 0 ? (
-            <p role="alert" className="mt-3 rounded-md border border-danger/30 bg-danger-subtle px-3 py-2">
+            <p
+              role="alert"
+              className="mt-3 rounded-md border border-danger/30 bg-danger-subtle px-3 py-2"
+            >
               Safety words found: {triage.safety_terms.join(", ")}. Treat as urgent.
             </p>
           ) : null}
@@ -893,13 +1072,19 @@ function TriageCard({
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Priority</dt>
-              <dd className="text-right font-medium">{PRIORITY_LABELS[triage.suggested_priority]}</dd>
+              <dd className="text-right font-medium">
+                {PRIORITY_LABELS[triage.suggested_priority]}
+              </dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Confidence</dt>
               <dd className="text-right">{confidenceText(triage.confidence)}</dd>
             </div>
           </dl>
+          <p className="mt-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">Why this priority: </span>
+            {triage.priority_reason}
+          </p>
           <p className="mt-3">{triage.summary}</p>
           {triage.symptoms.length > 0 ? (
             <ul className="mt-2 flex flex-wrap gap-1" aria-label="Key symptoms">
@@ -911,11 +1096,17 @@ function TriageCard({
             </ul>
           ) : null}
           {triage.needs_review ? (
-            <p className="mt-3 text-xs text-muted-foreground">Low confidence: please read the description yourself.</p>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Low confidence: please read the description yourself.
+            </p>
           ) : null}
-          {triage.fallback_reason ? <p className="mt-2 text-xs text-muted-foreground">{triage.fallback_reason}</p> : null}
+          {triage.fallback_reason ? (
+            <p className="mt-2 text-xs text-muted-foreground">{triage.fallback_reason}</p>
+          ) : null}
           {triage.matches_ticket ? (
-            <p className="mt-2 text-xs text-muted-foreground">The ticket already has this problem type and priority.</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              The ticket already has this problem type and priority.
+            </p>
           ) : null}
           <p className="mt-2 text-xs text-muted-foreground">
             {triage.source === "llm"

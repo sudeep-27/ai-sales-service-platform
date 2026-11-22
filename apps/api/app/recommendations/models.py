@@ -66,6 +66,12 @@ class RecommendationRun(CreatedAtMixin, Base):
         UUID(as_uuid=True), _fk("top_product_id", "products.id", "recommendation_runs")
     )
     quote_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The factor weights this run used, and whether they were the default or the
+    #: organisation's own (Prompt 6).
+    scoring_weights: Mapped[dict[str, float]] = mapped_column(
+        JSONB, server_default="{}", default=dict
+    )
+    config_source: Mapped[str] = mapped_column(Text, server_default="default", default="default")
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), _fk("created_by", "users.id", "recommendation_runs", "SET NULL")
     )
@@ -105,3 +111,10 @@ class RecommendationItem(Base):
     )
     warnings: Mapped[list[str]] = mapped_column(JSONB, server_default="[]", default=list)
     exclusion_reasons: Mapped[list[str]] = mapped_column(JSONB, server_default="[]", default=list)
+    installation_charge: Mapped[Money] = mapped_column(server_default="0", default=Decimal("0"))
+    #: in_stock | made_to_order | out_of_stock when the run was made (None for older runs).
+    availability: Mapped[str | None] = mapped_column(Text)
+    available_units: Mapped[int | None] = mapped_column(Integer)
+    attributes: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, server_default="[]", default=list
+    )

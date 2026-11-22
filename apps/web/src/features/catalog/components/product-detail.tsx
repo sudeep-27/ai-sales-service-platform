@@ -40,7 +40,10 @@ export function ProductDetail({ productId }: { productId: string }) {
     const notFound = result.error instanceof ApiError && result.error.status === 404;
     return (
       <>
-        <PageHeader title="Product" breadcrumbs={[{ label: "Products", href: "/app/products" }, { label: "Not found" }]} />
+        <PageHeader
+          title="Product"
+          breadcrumbs={[{ label: "Products", href: "/app/products" }, { label: "Not found" }]}
+        />
         <div className="rounded-lg border bg-card">
           {notFound ? (
             <EmptyState
@@ -92,7 +95,10 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
       setArchiveOpen(false);
       reload();
     } catch (error) {
-      toast.error("Could not change the product", error instanceof Error ? error.message : undefined);
+      toast.error(
+        "Could not change the product",
+        error instanceof Error ? error.message : undefined,
+      );
     } finally {
       setBusy(false);
     }
@@ -116,7 +122,11 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
         actions={
           isManager ? (
             <>
-              <Button variant="outline" onClick={() => setPriceOpen(true)} disabled={product.archived_at !== null}>
+              <Button
+                variant="outline"
+                onClick={() => setPriceOpen(true)}
+                disabled={product.archived_at !== null}
+              >
                 <IndianRupee aria-hidden />
                 Change price
               </Button>
@@ -140,13 +150,26 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
           <Card>
             <CardContent className="grid gap-5 sm:grid-cols-[minmax(0,14rem)_1fr]">
               <div className="space-y-2">
-                <ProductImage url={hero?.url} alt={hero?.alt_text ?? product.name} className="aspect-square w-full" />
+                <ProductImage
+                  url={hero?.url}
+                  alt={hero?.alt_text ?? product.name}
+                  className="aspect-square w-full"
+                />
                 {thumbs.length > 0 ? (
                   <ul className="grid grid-cols-4 gap-2" aria-label="More photos">
                     {thumbs.map((image) => (
                       <li key={image.id}>
-                        <a href={image.url} target="_blank" rel="noopener noreferrer" className="block focus-visible:outline-2 focus-visible:outline-ring">
-                          <ProductImage url={image.url} alt={image.alt_text} className="aspect-square w-full" />
+                        <a
+                          href={image.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <ProductImage
+                            url={image.url}
+                            alt={image.alt_text}
+                            className="aspect-square w-full"
+                          />
                         </a>
                       </li>
                     ))}
@@ -155,7 +178,9 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
               </div>
               <div className="space-y-4">
                 <div>
-                  <p className="tabular text-2xl font-semibold">{formatMoney(product.current_price)}</p>
+                  <p className="tabular text-2xl font-semibold">
+                    {formatMoney(product.current_price)}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     + {product.tax_rate}% tax · per {product.unit_of_measure}
                   </p>
@@ -163,13 +188,16 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <dt className="text-muted-foreground">Warranty</dt>
-                    <dd className="font-medium">{product.warranty_months ? `${product.warranty_months} months` : "None"}</dd>
+                    <dd className="font-medium">
+                      {product.warranty_months ? `${product.warranty_months} months` : "None"}
+                    </dd>
                   </div>
                   {product.maintenance_interval_months ? (
                     <div className="col-span-2">
                       <dt className="text-muted-foreground">Routine maintenance</dt>
                       <dd>
-                        Every {product.maintenance_interval_months} months: {product.maintenance_task}
+                        Every {product.maintenance_interval_months} months:{" "}
+                        {product.maintenance_task}
                       </dd>
                     </div>
                   ) : null}
@@ -184,7 +212,9 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
                     </dd>
                   </div>
                 </dl>
-                {product.description ? <p className="text-sm whitespace-pre-line">{product.description}</p> : null}
+                {product.description ? (
+                  <p className="text-sm whitespace-pre-line">{product.description}</p>
+                ) : null}
               </div>
             </CardContent>
           </Card>
@@ -203,7 +233,9 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
                     .map((field) => (
                       <div key={field.key} className="flex justify-between gap-4 py-2">
                         <dt className="text-muted-foreground">{field.label}</dt>
-                        <dd className="text-right font-medium">{formatSpec(field, product.specifications[field.key]!)}</dd>
+                        <dd className="text-right font-medium">
+                          {formatSpec(field, product.specifications[field.key]!)}
+                        </dd>
                       </div>
                     ))}
                 </dl>
@@ -226,11 +258,15 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
                   <p>
                     Professional installation required ·{" "}
                     <span className="font-medium">
-                      {Number(product.installation_charge) > 0 ? `${formatMoney(product.installation_charge)} + tax` : "included"}
+                      {Number(product.installation_charge) > 0
+                        ? `${formatMoney(product.installation_charge)} + tax`
+                        : "included"}
                     </span>
                   </p>
                   {product.installation_notes ? (
-                    <p className="whitespace-pre-line text-muted-foreground">{product.installation_notes}</p>
+                    <p className="whitespace-pre-line text-muted-foreground">
+                      {product.installation_notes}
+                    </p>
                   ) : null}
                 </>
               ) : (
@@ -253,7 +289,9 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
                   ].map(([label, value]) => (
                     <div key={label} className="rounded-md bg-secondary/60 p-2">
                       <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="tabular text-lg font-semibold">{formatNumber(Number(value))}</dd>
+                      <dd className="tabular text-lg font-semibold">
+                        {formatNumber(Number(value))}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -273,13 +311,21 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
           ) : null}
 
           {isManager ? <PriceHistoryCard productId={product.id} version={product.version} /> : null}
-          <p className="px-1 text-xs text-muted-foreground">Last updated {formatDateTime(product.updated_at)}</p>
+          <p className="px-1 text-xs text-muted-foreground">
+            Last updated {formatDateTime(product.updated_at)}
+          </p>
         </div>
       </div>
 
       {isManager ? (
         <>
-          <PriceDialog key={product.version} product={product} open={priceOpen} onOpenChange={setPriceOpen} onSaved={reload} />
+          <PriceDialog
+            key={product.version}
+            product={product}
+            open={priceOpen}
+            onOpenChange={setPriceOpen}
+            onSaved={reload}
+          />
           <Dialog
             open={archiveOpen}
             onOpenChange={setArchiveOpen}
@@ -294,7 +340,11 @@ function ProductView({ product, reload }: { product: Product; reload: () => void
                 <Button variant="outline" onClick={() => setArchiveOpen(false)}>
                   Cancel
                 </Button>
-                <Button variant={product.archived_at ? "default" : "destructive"} onClick={toggleArchive} disabled={busy}>
+                <Button
+                  variant={product.archived_at ? "default" : "destructive"}
+                  onClick={toggleArchive}
+                  disabled={busy}
+                >
                   {product.archived_at ? "Restore" : "Archive"}
                 </Button>
               </>

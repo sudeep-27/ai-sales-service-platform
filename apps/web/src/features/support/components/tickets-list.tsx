@@ -39,7 +39,10 @@ export function TicketsList() {
   if (!can(user, "ticket:read")) {
     return (
       <>
-        <PageHeader title="Service tickets" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Service tickets" }]} />
+        <PageHeader
+          title="Service tickets"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Service tickets" }]}
+        />
         <AccessDenied description="Service tickets are not available for your role." />
       </>
     );
@@ -55,7 +58,10 @@ function TicketsListContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const query = useMemo(() => parseTicketQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const query = useMemo(
+    () => parseTicketQuery(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
   const tickets = useAsync(() => ticketsApi.list(query), [query]);
 
   const go = (next: TicketQuery) => {
@@ -94,8 +100,18 @@ function TicketsListContent() {
         </div>
       ),
     },
-    { id: "customer", header: "Customer", className: isCustomer ? "hidden" : "hidden md:table-cell", cell: (t) => t.customer_name },
-    { id: "priority", header: "Priority", className: "hidden sm:table-cell", cell: (t) => <StatusBadge status={t.priority} /> },
+    {
+      id: "customer",
+      header: "Customer",
+      className: isCustomer ? "hidden" : "hidden md:table-cell",
+      cell: (t) => t.customer_name,
+    },
+    {
+      id: "priority",
+      header: "Priority",
+      className: "hidden sm:table-cell",
+      cell: (t) => <StatusBadge status={t.priority} />,
+    },
     {
       id: "sla",
       header: "Service level",
@@ -157,7 +173,9 @@ function TicketsListContent() {
         <SearchInput
           className="sm:col-span-2"
           label="Search tickets"
-          placeholder={isCustomer ? "Ticket number or title…" : "Ticket number, title, customer or product…"}
+          placeholder={
+            isCustomer ? "Ticket number or title…" : "Ticket number, title, customer or product…"
+          }
           value={search ?? query.q}
           onChange={setSearch}
         />

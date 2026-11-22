@@ -6,7 +6,16 @@ import { ApiError } from "@/lib/api/errors";
 import { listCategories } from "@/features/catalog/api";
 
 import { leadsApi, toLead, type LeadSummary } from "./api";
-import type { ActivityInput, Lead, LeadBand, LeadQuery, NewLeadInput, Page, SalesRep, StatusChangeInput } from "./types";
+import type {
+  ActivityInput,
+  Lead,
+  LeadBand,
+  LeadQuery,
+  NewLeadInput,
+  Page,
+  SalesRep,
+  StatusChangeInput,
+} from "./types";
 
 export interface LeadListItem {
   lead: Lead;

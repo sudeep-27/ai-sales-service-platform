@@ -20,15 +20,30 @@ function values(overrides: Partial<PaymentFormValues> = {}): PaymentFormValues {
 
 describe("order list query", () => {
   it("parses valid values and ignores junk", () => {
-    expect(parseOrderQuery(new URLSearchParams("status=awaiting_stock&payment=outstanding&sort=-balance_due&page=2")))
-      .toEqual({ ...DEFAULT_ORDER_QUERY, status: "awaiting_stock", payment: "outstanding", sort: "-balance_due", page: 2 });
-    expect(parseOrderQuery(new URLSearchParams("status=paid&payment=free&sort=x&page=0"))).toEqual(DEFAULT_ORDER_QUERY);
+    expect(
+      parseOrderQuery(
+        new URLSearchParams("status=awaiting_stock&payment=outstanding&sort=-balance_due&page=2"),
+      ),
+    ).toEqual({
+      ...DEFAULT_ORDER_QUERY,
+      status: "awaiting_stock",
+      payment: "outstanding",
+      sort: "-balance_due",
+      page: 2,
+    });
+    expect(parseOrderQuery(new URLSearchParams("status=paid&payment=free&sort=x&page=0"))).toEqual(
+      DEFAULT_ORDER_QUERY,
+    );
   });
 
   it("keeps URLs short and always sends explicit API parameters", () => {
     expect(serializeOrderQuery(DEFAULT_ORDER_QUERY)).toBe("");
-    expect(serializeOrderQuery({ ...DEFAULT_ORDER_QUERY, payment: "unpaid", q: " SO-1 " })).toBe("q=SO-1&payment=unpaid");
-    expect(Object.fromEntries(toApiParams({ ...DEFAULT_ORDER_QUERY, sort: "-balance_due" }))).toEqual({
+    expect(serializeOrderQuery({ ...DEFAULT_ORDER_QUERY, payment: "unpaid", q: " SO-1 " })).toBe(
+      "q=SO-1&payment=unpaid",
+    );
+    expect(
+      Object.fromEntries(toApiParams({ ...DEFAULT_ORDER_QUERY, sort: "-balance_due" })),
+    ).toEqual({
       status: "open",
       payment: "any",
       sort: "balance_due",
@@ -49,12 +64,18 @@ describe("payment form", () => {
   });
 
   it("rejects bad amounts, missing method and future dates", () => {
-    const errors = validatePayment(values({ amount: "196840.01", method: "", receivedOn: "2026-10-23" }), "196840.00", today);
+    const errors = validatePayment(
+      values({ amount: "196840.01", method: "", receivedOn: "2026-10-23" }),
+      "196840.00",
+      today,
+    );
     expect(Object.keys(errors).sort()).toEqual(["amount", "method", "receivedOn"]);
     expect(validatePayment(values({ amount: "0" }), "100.00", today).amount).toBeDefined();
     expect(validatePayment(values({ amount: "12.345" }), "100.00", today).amount).toBeDefined();
     expect(validatePayment(values({ amount: "-5" }), "100.00", today).amount).toBeDefined();
-    expect(validatePayment(values({ reference: "x".repeat(121) }), "100000.00", today).reference).toBeDefined();
+    expect(
+      validatePayment(values({ reference: "x".repeat(121) }), "100000.00", today).reference,
+    ).toBeDefined();
   });
 
   it("lets the server stamp today's payments and dates older ones at noon IST", () => {
@@ -64,7 +85,9 @@ describe("payment form", () => {
       reference: "UPI-1",
       received_at: null,
     });
-    expect(toPaymentInput(values({ receivedOn: "2026-10-20" }), today).received_at).toBe("2026-10-20T06:30:00.000Z");
+    expect(toPaymentInput(values({ receivedOn: "2026-10-20" }), today).received_at).toBe(
+      "2026-10-20T06:30:00.000Z",
+    );
   });
 
   it("makes idempotency keys the server accepts", () => {

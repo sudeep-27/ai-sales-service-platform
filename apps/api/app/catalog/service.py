@@ -622,3 +622,227 @@ async def price_history(
             )
         ).all()
     return [PriceHistoryRow(p.price, p.tax_rate, p.effective_from, name) for p, name in rows]
+
+
+# ------------------------------------------------------------------ product facts (assistant)
+
+
+@dataclass(frozen=True, slots=True)
+class SpecValue:
+    key: str
+    label: str
+    unit: str | None
+    value: Any
+
+
+@dataclass(frozen=True, slots=True)
+class ProductFacts:
+    """A published product as verified facts: catalogue fields, labelled specifications
+    and current stock. What the assistant may say about a product comes from here."""
+
+    id: uuid.UUID
+    sku: str
+    name: str
+    slug: str
+    brand: str | None
+    model: str | None
+    category_slug: str
+    category_name: str
+    description: str | None
+    price: Decimal
+    tax_rate: Decimal
+    installation_required: bool
+    installation_charge: Decimal
+    warranty_months: int
+    maintenance_interval_months: int | None
+    maintenance_task: str | None
+    specs: tuple[SpecValue, ...]
+    is_stocked: bool
+    available: int | None
+    low_stock_threshold: int
+
+    @property
+    def availability(self) -> str:
+        """in_stock, low_stock, out_of_stock, or available (not a stocked item)."""
+        if not self.is_stocked or self.available is None:
+            return "available"
+        if self.available <= 0:
+            return "out_of_stock"
+        if self.available <= self.low_stock_threshold:
+            return "low_stock"
+        return "in_stock"
+
+
+def _labelled_specs(category: Category, values: dict[str, Any]) -> tuple[SpecValue, ...]:
+    try:
+        schema = parse_schema(category.spec_schema)
+    except ValueError:
+        schema = []
+    known = {f.key: f for f in schema}
+    out = [
+        SpecValue(key=f.key, label=f.label, unit=f.unit, value=values[f.key])
+        for f in schema
+        if values.get(f.key) not in (None, "")
+    ]
+    out.extend(
+        SpecValue(key=k, label=k.replace("_", " ").capitalize(), unit=None, value=v)
+        for k, v in sorted(values.items())
+        if k not in known and v not in (None, "") and not isinstance(v, dict | list)
+    )
+    return tuple(out)
+
+
+def _facts(
+    product: Product, category: Category, totals: inventory.StockTotals | None
+) -> ProductFacts:
+    return ProductFacts(
+        id=product.id,
+        sku=product.sku,
+        name=product.name,
+        slug=product.slug,
+        brand=product.brand,
+        model=product.model,
+        category_slug=category.slug,
+        category_name=category.name,
+        description=product.description,
+        price=product.current_price,
+        tax_rate=product.tax_rate,
+        installation_required=product.installation_required,
+        installation_charge=product.installation_charge,
+        warranty_months=product.warranty_months,
+        maintenance_interval_months=product.maintenance_interval_months,
+        maintenance_task=product.maintenance_task,
+        specs=_labelled_specs(category, product.specifications or {}),
+        is_stocked=product.is_stocked,
+        available=totals.available if product.is_stocked and totals else None,
+        low_stock_threshold=product.low_stock_threshold,
+    )
+
+
+def _published(organization_id: uuid.UUID) -> Select[tuple[Product, Category]]:
+    return (
+        select(Product, Category)
+        .join(Category, Category.id == Product.category_id)
+        .where(
+            Product.organization_id == organization_id,
+            Product.is_published.is_(True),
+            Product.archived_at.is_(None),
+        )
+    )
+
+
+async def _with_stock(
+    session: AsyncSession, organization_id: uuid.UUID, rows: list[tuple[Product, Category]]
+) -> list[ProductFacts]:
+    stock = await inventory.stock_totals(session, organization_id, [p.id for p, _ in rows])
+    return [
+        _facts(product, category, stock.get(product.id, inventory.StockTotals(0, 0)))
+        for product, category in rows
+    ]
+
+
+async def product_facts(
+    session: AsyncSession, organization_id: uuid.UUID, refs: list[str]
+) -> list[ProductFacts]:
+    """Published products by id or SKU (case-insensitive), in the order asked; unknown or
+    unpublished references are left out."""
+    async with session.begin():
+        return await product_facts_in_tx(session, organization_id, refs)
+
+
+async def product_facts_in_tx(
+    session: AsyncSession, organization_id: uuid.UUID, refs: list[str]
+) -> list[ProductFacts]:
+    """`product_facts` inside the caller's transaction."""
+    ids: list[uuid.UUID] = []
+    skus: list[str] = []
+    for ref in refs:
+        try:
+            ids.append(uuid.UUID(ref))
+        except ValueError:
+            skus.append(ref.strip().upper())
+    if not ids and not skus:
+        return []
+    query = _published(organization_id).where(
+        or_(Product.id.in_(ids), func.upper(Product.sku).in_(skus))
+    )
+    rows = [(p, c) for p, c in (await session.execute(query)).all()]
+    facts = await _with_stock(session, organization_id, rows)
+    by_ref: dict[str, ProductFacts] = {}
+    for item in facts:
+        by_ref[str(item.id)] = item
+        by_ref[item.sku.upper()] = item
+    ordered: list[ProductFacts] = []
+    for ref in refs:
+        found = by_ref.get(ref) or by_ref.get(ref.strip().upper())
+        if found is not None and found not in ordered:
+            ordered.append(found)
+    return ordered
+
+
+async def search_published(
+    session: AsyncSession,
+    organization_id: uuid.UUID,
+    words: list[str],
+    *,
+    category_slug: str | None = None,
+    max_price: Decimal | None = None,
+    in_stock_only: bool = False,
+    limit: int = 5,
+) -> list[ProductFacts]:
+    """Published products matching any of the words, best first (name and SKU matches
+    count most, then brand and category, then the description). With no matching words,
+    the category's products by price."""
+    async with session.begin():
+        totals = inventory.totals_subquery(organization_id)
+        available = func.coalesce(totals.c.available, 0)
+        base = _published(organization_id).outerjoin(totals, totals.c.product_id == Product.id)
+        if category_slug:
+            base = base.where(Category.slug == category_slug)
+        if max_price is not None:
+            base = base.where(Product.current_price <= max_price)
+        if in_stock_only:
+            base = base.where(or_(Product.is_stocked.is_(False), available > 0))
+        score: Any = None
+        for word in words[:8]:
+            pattern = like_pattern(word)
+            if not pattern:
+                continue
+            term = (
+                case((Product.name.ilike(pattern, escape="\\"), 3), else_=0)
+                + case((Product.sku.ilike(pattern, escape="\\"), 3), else_=0)
+                + case((func.coalesce(Product.brand, "").ilike(pattern, escape="\\"), 2), else_=0)
+                + case((Category.name.ilike(pattern, escape="\\"), 2), else_=0)
+                + case(
+                    (func.coalesce(Product.description, "").ilike(pattern, escape="\\"), 1),
+                    else_=0,
+                )
+            )
+            score = term if score is None else score + term
+        rows: list[tuple[Product, Category]] = []
+        if score is not None:
+            ranked = base.add_columns(score.label("score")).where(score > 0)
+            result = await session.execute(
+                ranked.order_by(score.desc(), Product.current_price, Product.sku).limit(limit)
+            )
+            rows = [(r[0], r[1]) for r in result.all()]
+        if not rows and category_slug:
+            result = await session.execute(
+                base.order_by(Product.current_price, Product.sku).limit(limit)
+            )
+            rows = [(r[0], r[1]) for r in result.all()]
+        return await _with_stock(session, organization_id, rows)
+
+
+async def category_slug_of_product(
+    session: AsyncSession, organization_id: uuid.UUID, product_id: uuid.UUID
+) -> str | None:
+    """The category slug of any product (published or not), in the caller's transaction."""
+    slug: str | None = (
+        await session.execute(
+            select(Category.slug)
+            .join(Product, Product.category_id == Category.id)
+            .where(Product.id == product_id, Product.organization_id == organization_id)
+        )
+    ).scalar_one_or_none()
+    return slug

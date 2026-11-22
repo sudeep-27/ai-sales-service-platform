@@ -17,23 +17,27 @@ Definitions (also shown on the page and in docs/API.md):
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import ColumnElement, Text, and_, exists, extract, func, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.catalog.models import Category, Product
 from app.core.timeutil import today_ist, utcnow
 from app.crm.lead_states import LABELS as LEAD_LABELS
 from app.crm.lead_states import OPEN_STATUSES, LeadStatus
 from app.crm.models import Lead
+from app.feedback.models import Feedback
 from app.fieldservice.models import Appointment, AppointmentTechnician
 from app.identity.models import Role, User, UserRole
 from app.identity.permissions import RoleName
 from app.identity.principal import Principal
-from app.recommendations.models import RecommendationRun
+from app.inventory.models import StockLevel
+from app.recommendations.models import RecommendationItem, RecommendationRun
 from app.reporting import labels
 from app.reporting.periods import (
     DB_TIMEZONE,
@@ -51,14 +55,23 @@ from app.reporting.schemas import (
     AmountRow,
     CategoryRuns,
     CountRow,
+    FeedbackComment,
+    FeedbackReport,
+    FeedbackTechnician,
     ForecastReport,
+    InventoryAlertRow,
+    InventoryAlerts,
     LeadsReport,
     MonthSales,
     MonthTickets,
+    OpenTicketsPriority,
+    OpenTicketsReport,
     PeriodOut,
     PipelineRow,
     PriorityRow,
+    ProductPerformanceRow,
     ProductRow,
+    QuotationsReport,
     RecommendationsReport,
     ReportOverview,
     SalesReport,
@@ -67,7 +80,7 @@ from app.reporting.schemas import (
     TechnicianRow,
     TriageReport,
 )
-from app.sales.models import Order, OrderItem, Payment, Quotation
+from app.sales.models import Order, OrderItem, Payment, Quotation, QuotationItem
 from app.support.models import ServiceTicket, TicketEvent, TicketTriage
 from app.support.states import OPEN_TICKET_STATUSES
 
@@ -104,6 +117,11 @@ async def overview(
         service = await _service(session, org, period, now)
         technicians = await _technicians(session, org, period)
         recommendations = await _recommendations(session, org, period)
+        quotations = await _quotations(session, org, period)
+        products = await _products(session, org, period)
+        inventory = await _inventory(session, org)
+        open_tickets = await _open_tickets(session, org, now)
+        feedback = await _feedback(session, org, period)
         forecast = await _forecast(session, org)
     return ReportOverview(
         period=PeriodOut(start=period.start, end=period.end, months=len(period.months)),
@@ -113,6 +131,11 @@ async def overview(
         service=service,
         technicians=technicians,
         recommendations=recommendations,
+        quotations=quotations,
+        products=products,
+        inventory=inventory,
+        open_tickets=open_tickets,
+        feedback=feedback,
         forecast=forecast,
     )
 
@@ -141,6 +164,15 @@ async def _sales(session: AsyncSession, org: uuid.UUID, period: Period) -> Sales
     collected, payments = (
         await session.execute(
             select(func.coalesce(func.sum(Payment.amount), 0), func.count()).where(received)
+        )
+    ).one()
+    voided, voided_value = (
+        await session.execute(
+            select(func.count(), func.coalesce(func.sum(Payment.amount), 0)).where(
+                Payment.organization_id == org,
+                Payment.status == "voided",
+                _within(Payment.voided_at, period),
+            )
         )
     ).one()
     outstanding, with_balance = (
@@ -269,6 +301,8 @@ async def _sales(session: AsyncSession, org: uuid.UUID, period: Period) -> Sales
         cancelled_value=_money(cancelled_value),
         outstanding=_money(outstanding),
         orders_with_balance=int(with_balance),
+        voided_payments=int(voided),
+        voided_value=_money(voided_value),
         monthly=monthly,
         by_category=by_category,
         by_salesperson=by_salesperson,
@@ -674,6 +708,7 @@ async def _recommendations(
     ).one()
     runs = sum(r.runs for r in rows)
     quotes = sum(r.quote_requests for r in rows)
+    outcomes = await _recommendation_outcomes(session, org, period)
     return RecommendationsReport(
         runs=runs,
         quote_requests=quotes,
@@ -681,6 +716,68 @@ async def _recommendations(
         by_category=rows,
         leads_from_recommendations=int(leads_created),
         won_from_recommendations=int(leads_won),
+        quotations_from_runs=outcomes.quotations,
+        quoted_first_choice=outcomes.first,
+        quoted_top_three=outcomes.top_three,
+        quoted_not_recommended=outcomes.not_recommended,
+        orders_from_runs=outcomes.ordered,
+        first_choice_rate=rate(outcomes.first, outcomes.quotations),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Outcomes:
+    quotations: int
+    first: int
+    top_three: int
+    not_recommended: int
+    ordered: int
+
+
+async def _recommendation_outcomes(
+    session: AsyncSession, org: uuid.UUID, period: Period
+) -> _Outcomes:
+    """For each quotation prepared from a recommendation (first revision, created in the
+    period): the best rank, in that recommendation, of a product the quotation contains,
+    and whether the quotation number became an order."""
+    best_rank = (
+        select(func.min(RecommendationItem.rank))
+        .join(QuotationItem, QuotationItem.product_id == RecommendationItem.product_id)
+        .where(
+            RecommendationItem.run_id == Quotation.recommendation_run_id,
+            RecommendationItem.is_excluded.is_(False),
+            QuotationItem.quotation_id == Quotation.id,
+        )
+        .correlate(Quotation)
+        .scalar_subquery()
+    )
+    revision = aliased(Quotation)
+    ordered = exists(
+        select(Order.id)
+        .join(revision, revision.id == Order.quotation_id)
+        .where(
+            revision.organization_id == Quotation.organization_id,
+            revision.quotation_number == Quotation.quotation_number,
+        )
+        .correlate(Quotation)
+    )
+    rows = (
+        await session.execute(
+            select(best_rank, ordered).where(
+                Quotation.organization_id == org,
+                Quotation.recommendation_run_id.is_not(None),
+                Quotation.parent_quotation_id.is_(None),
+                _within(Quotation.created_at, period),
+            )
+        )
+    ).all()
+    ranks = [rank for rank, _ in rows]
+    return _Outcomes(
+        quotations=len(rows),
+        first=sum(1 for r in ranks if r == 1),
+        top_three=sum(1 for r in ranks if r is not None and r <= 3),
+        not_recommended=sum(1 for r in ranks if r is None),
+        ordered=sum(1 for _, was_ordered in rows if was_ordered),
     )
 
 
@@ -702,4 +799,333 @@ async def _forecast(session: AsyncSession, org: uuid.UUID) -> ForecastReport:
         months_with_orders=months,
         months_needed=FORECAST_MIN_MONTHS,
         message=forecast_message(months),
+    )
+
+
+# ----------------------------------------------------------------------------- quotations
+
+
+async def _quotations(session: AsyncSession, org: uuid.UUID, period: Period) -> QuotationsReport:
+    today = today_ist()
+    sent_in = and_(
+        Quotation.organization_id == org,
+        _within(Quotation.sent_at, period),
+        Quotation.status != "superseded",
+    )
+    accepted = Quotation.status.in_(("accepted", "converted"))
+    rejected = Quotation.status == "rejected"
+    expired = or_(
+        Quotation.status == "expired",
+        and_(Quotation.status == "sent", Quotation.valid_until < today),
+    )
+    waiting = and_(Quotation.status == "sent", Quotation.valid_until >= today)
+    decided_seconds = func.avg(extract("epoch", Quotation.decided_at - Quotation.sent_at)).filter(
+        or_(accepted, rejected), Quotation.decided_at.is_not(None)
+    )
+    sent, sent_value, won, won_value, lost, lapsed, open_, seconds = (
+        await session.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(Quotation.grand_total), 0),
+                func.count().filter(accepted),
+                func.coalesce(func.sum(Quotation.grand_total).filter(accepted), 0),
+                func.count().filter(rejected),
+                func.count().filter(expired),
+                func.count().filter(waiting),
+                decided_seconds,
+            ).where(sent_in)
+        )
+    ).one()
+    won_n, decided = int(won), int(won) + int(lost) + int(lapsed)
+    return QuotationsReport(
+        sent=int(sent),
+        sent_value=_money(sent_value),
+        accepted=won_n,
+        accepted_value=_money(won_value),
+        rejected=int(lost),
+        expired=int(lapsed),
+        awaiting_decision=int(open_),
+        conversion_rate=rate(won_n, int(sent)),
+        win_rate_of_decided=rate(won_n, decided),
+        average_days_to_decision=None if seconds is None else round(float(seconds) / 86400, 1),
+    )
+
+
+# ------------------------------------------------------------------------------- products
+
+
+async def _products(
+    session: AsyncSession, org: uuid.UUID, period: Period, limit: int = 10
+) -> list[ProductPerformanceRow]:
+    placed = and_(
+        Order.organization_id == org, _within(Order.created_at, period), Order.status != "cancelled"
+    )
+    total = _money(
+        (
+            await session.execute(
+                select(func.coalesce(func.sum(OrderItem.line_total), 0))
+                .join(Order, Order.id == OrderItem.order_id)
+                .where(placed)
+            )
+        ).scalar_one()
+    )
+    quoted_counts = (
+        select(QuotationItem.product_id, func.count(func.distinct(Quotation.id)).label("n"))
+        .join(Quotation, Quotation.id == QuotationItem.quotation_id)
+        .where(
+            Quotation.organization_id == org,
+            _within(Quotation.sent_at, period),
+            Quotation.status != "superseded",
+        )
+        .group_by(QuotationItem.product_id)
+        .subquery()
+    )
+    revenue = func.sum(OrderItem.line_total)
+    rows = (
+        await session.execute(
+            select(
+                Product.id,
+                Product.sku,
+                Product.name,
+                Category.name,
+                func.sum(OrderItem.quantity),
+                func.count(func.distinct(Order.id)),
+                revenue,
+                func.coalesce(func.max(quoted_counts.c.n), 0),
+            )
+            .select_from(OrderItem)
+            .join(Order, Order.id == OrderItem.order_id)
+            .join(Product, Product.id == OrderItem.product_id)
+            .join(Category, Category.id == Product.category_id)
+            .outerjoin(quoted_counts, quoted_counts.c.product_id == Product.id)
+            .where(placed)
+            .group_by(Product.id, Product.sku, Product.name, Category.name)
+            .order_by(revenue.desc(), Product.name)
+            .limit(limit)
+        )
+    ).all()
+    return [
+        ProductPerformanceRow(
+            product_id=product_id,
+            sku=sku,
+            name=name,
+            category=category,
+            quantity=format(Decimal(qty).normalize(), "f"),
+            orders=int(orders),
+            revenue=_money(amount),
+            revenue_share=round(float(_money(amount) / total), 4) if total else None,
+            quoted=int(quoted),
+        )
+        for product_id, sku, name, category, qty, orders, amount, quoted in rows
+    ]
+
+
+# ------------------------------------------------------------------------------ inventory
+
+
+async def _inventory(session: AsyncSession, org: uuid.UUID, limit: int = 10) -> InventoryAlerts:
+    levels = (
+        select(
+            StockLevel.product_id.label("product_id"),
+            func.sum(StockLevel.on_hand).label("on_hand"),
+            func.sum(StockLevel.reserved).label("reserved"),
+        )
+        .where(StockLevel.organization_id == org)
+        .group_by(StockLevel.product_id)
+        .subquery()
+    )
+    available = func.coalesce(levels.c.on_hand, 0) - func.coalesce(levels.c.reserved, 0)
+    stocked = and_(
+        Product.organization_id == org,
+        Product.is_stocked.is_(True),
+        Product.archived_at.is_(None),
+    )
+    out = available <= 0
+    low = and_(
+        available > 0, Product.low_stock_threshold > 0, available <= Product.low_stock_threshold
+    )
+    out_n, low_n = (
+        await session.execute(
+            select(func.count().filter(out), func.count().filter(low))
+            .select_from(Product)
+            .outerjoin(levels, levels.c.product_id == Product.id)
+            .where(stocked)
+        )
+    ).one()
+    rows = (
+        await session.execute(
+            select(
+                Product.id,
+                Product.sku,
+                Product.name,
+                available,
+                func.coalesce(levels.c.reserved, 0),
+                Product.low_stock_threshold,
+            )
+            .select_from(Product)
+            .outerjoin(levels, levels.c.product_id == Product.id)
+            .where(stocked, or_(out, low))
+            .order_by(available, Product.name)
+            .limit(limit)
+        )
+    ).all()
+    return InventoryAlerts(
+        out_of_stock=int(out_n),
+        low_stock=int(low_n),
+        items=[
+            InventoryAlertRow(
+                product_id=pid,
+                sku=sku,
+                name=name,
+                available=int(avail),
+                reserved=int(reserved),
+                threshold=int(threshold),
+                state="out_of_stock" if avail <= 0 else "low_stock",
+            )
+            for pid, sku, name, avail, reserved, threshold in rows
+        ],
+    )
+
+
+# --------------------------------------------------------------------------- open tickets
+
+
+async def _open_tickets(session: AsyncSession, org: uuid.UUID, now: datetime) -> OpenTicketsReport:
+    is_open = and_(
+        ServiceTicket.organization_id == org, ServiceTicket.status.in_(OPEN_TICKET_VALUES)
+    )
+    overdue = ServiceTicket.sla_due_at < now
+    total, overdue_n, unassigned, oldest = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count().filter(overdue),
+                func.count().filter(ServiceTicket.assigned_to.is_(None)),
+                func.min(ServiceTicket.created_at),
+            ).where(is_open)
+        )
+    ).one()
+    per_priority = {
+        priority: (int(n), int(late))
+        for priority, n, late in (
+            await session.execute(
+                select(ServiceTicket.priority, func.count(), func.count().filter(overdue))
+                .where(is_open)
+                .group_by(ServiceTicket.priority)
+            )
+        )
+        .tuples()
+        .all()
+    }
+    return OpenTicketsReport(
+        open=int(total),
+        overdue=int(overdue_n),
+        unassigned=int(unassigned),
+        oldest_open_days=None
+        if oldest is None
+        else round((now - oldest).total_seconds() / 86400, 1),
+        by_priority=[
+            OpenTicketsPriority(
+                priority=priority,
+                label=label,
+                open=per_priority.get(priority, (0, 0))[0],
+                overdue=per_priority.get(priority, (0, 0))[1],
+            )
+            for priority, label in labels.PRIORITIES.items()
+        ],
+    )
+
+
+# ------------------------------------------------------------------------------- feedback
+
+
+async def _feedback(session: AsyncSession, org: uuid.UUID, period: Period) -> FeedbackReport:
+    given = and_(Feedback.organization_id == org, _within(Feedback.created_at, period))
+    responses, average, low = (
+        await session.execute(
+            select(
+                func.count(),
+                func.avg(Feedback.rating),
+                func.count().filter(Feedback.follow_up_required.is_(True)),
+            ).where(given)
+        )
+    ).one()
+    stars = dict(
+        (
+            await session.execute(
+                select(Feedback.rating, func.count()).where(given).group_by(Feedback.rating)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    rated = exists().where(Feedback.subject_id == ServiceTicket.id)
+    finished_at = func.coalesce(ServiceTicket.resolved_at, ServiceTicket.closed_at)
+    tickets, tickets_rated = (
+        await session.execute(
+            select(func.count(), func.count().filter(rated)).where(
+                ServiceTicket.organization_id == org, _within(finished_at, period)
+            )
+        )
+    ).one()
+    visit_rated = exists().where(Feedback.subject_id == Appointment.id)
+    visits, visits_rated = (
+        await session.execute(
+            select(func.count(), func.count().filter(visit_rated)).where(
+                Appointment.organization_id == org,
+                Appointment.type == "installation",
+                Appointment.status == "completed",
+                _within(Appointment.completed_at, period),
+            )
+        )
+    ).one()
+    by_technician = [
+        FeedbackTechnician(
+            technician_id=tech_id,
+            name=name or "Not recorded",
+            responses=int(n),
+            average_rating=None if avg is None else round(float(avg), 2),
+        )
+        for tech_id, name, n, avg in (
+            await session.execute(
+                select(
+                    Feedback.technician_id, User.full_name, func.count(), func.avg(Feedback.rating)
+                )
+                .outerjoin(User, User.id == Feedback.technician_id)
+                .where(given)
+                .group_by(Feedback.technician_id, User.full_name)
+                .order_by(func.count().desc(), User.full_name)
+            )
+        )
+        .tuples()
+        .all()
+    ]
+    comments = [
+        FeedbackComment(
+            subject_type=f.subject_type,
+            reference=f.reference,
+            rating=f.rating,
+            comment=f.comment or "",
+            created_at=f.created_at,
+        )
+        for f in (
+            await session.execute(
+                select(Feedback)
+                .where(given, Feedback.comment.is_not(None))
+                .order_by(Feedback.created_at.desc())
+                .limit(5)
+            )
+        ).scalars()
+    ]
+    finished, rated_jobs = int(tickets) + int(visits), int(tickets_rated) + int(visits_rated)
+    return FeedbackReport(
+        responses=int(responses),
+        average_rating=None if average is None else round(float(average), 2),
+        distribution=[int(stars.get(star, 0)) for star in range(1, 6)],
+        low_ratings=int(low),
+        finished_jobs=finished,
+        rated_jobs=rated_jobs,
+        response_rate=rate(rated_jobs, finished),
+        by_technician=by_technician,
+        recent_comments=comments,
     )

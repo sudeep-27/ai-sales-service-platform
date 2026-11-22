@@ -4,7 +4,12 @@
  */
 import type { MeResponse, RoleName } from "@/lib/api/types";
 
-export const ROLES = ["admin", "sales_executive", "technician", "customer"] as const satisfies readonly RoleName[];
+export const ROLES = [
+  "admin",
+  "sales_executive",
+  "technician",
+  "customer",
+] as const satisfies readonly RoleName[];
 export type Role = RoleName;
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -44,7 +49,11 @@ export type ServerPermission =
   | "ticket:assign"
   | "ticket:work"
   | "recommendation:run"
-  | "report:read";
+  | "report:read"
+  | "assistant:use"
+  | "knowledge:manage"
+  | "feedback:submit"
+  | "feedback:read";
 
 /** UI-only capabilities derived from the role (no server data behind them). */
 type UiPermission = "dashboard:sales";

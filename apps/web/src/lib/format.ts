@@ -68,7 +68,11 @@ export function formatMoney(
   if (!Number.isFinite(value)) {
     return "—";
   }
-  const formatter = options.compact ? inrCompactFormatter : options.exact ? inrExactFormatter : inrFormatter;
+  const formatter = options.compact
+    ? inrCompactFormatter
+    : options.exact
+      ? inrExactFormatter
+      : inrFormatter;
   return formatter.format(value);
 }
 

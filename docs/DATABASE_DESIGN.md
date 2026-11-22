@@ -44,6 +44,10 @@ Migration `20261102_0011_reports`: permission `report:read` (granted to admin) a
 
 Step 6d (no migration): record times (`created_at`, `updated_at`, `ticket_events.created_at`, `lead_activities.occurred_at`, `leads.last_activity_at`, `notifications.created_at`, `stock_levels.updated_at`) get their value from the application clock as an ORM default; the `DEFAULT now()` in the schema remains for raw SQL (ADR-035).
 
+Migration `20261103_0012_recommender_v2` (Prompt 6): `recommendation_runs` gains `scoring_weights` (JSON object of the weights used) and `config_source` (`default`/`organisation`), both covered by the run's protect trigger; `recommendation_items` gains `installation_charge` (≥ 0), `availability` (`in_stock`/`made_to_order`/`out_of_stock`, null for older runs), `available_units` (≥ 0) and `attributes` (JSON array of the compared product attributes). CHECKs for each; hostile-data checks added.
+
+Migration `20261104_0013_quotation_recommendation` (Prompt 6.2): `quotations.recommendation_run_id` (nullable FK to `recommendation_runs`, partial index), set at creation and copied to revisions; a trigger forbids changing it. Hostile-data checks added.
+
 Sessions replace the planned `refresh_tokens` table (ADR-020): `user_sessions` stores only `token_hash` (SHA-256), with `expires_at`, `last_seen_at`, `revoked_at`.
 
 ## 1. Global conventions
@@ -220,13 +224,15 @@ Storing engine/ruleset version + inputs makes every recommendation **reproducibl
 
 **outbox_messages** — `channel ('email'), recipient, template, payload JSONB, status ('pending','sent','failed'), attempts, next_attempt_at, last_error, dedupe_key UNIQUE NULL`.
 
-**feedback** — `customer_id, subject_type ('installation','ticket'), subject_id, rating SMALLINT CHECK 1..5, comment, follow_up_required BOOL` · `UNIQUE (subject_type, subject_id)` (one feedback per job).
+**feedback** (built in migration 0015) — `customer_id, submitted_by, subject_type ('installation','ticket'), subject_id, reference, technician_id, rating SMALLINT CHECK 1..5, comment (1–1000 chars or NULL), follow_up_required BOOL CHECK = (rating <= 2)` · `UNIQUE (subject_type, subject_id)` (one feedback per job) · rows cannot be edited (trigger); index `(organization_id, created_at)`.
 
 ### 3.10 AI & audit
 
 **ai_interactions** — `feature ('assistant','triage','recommendation_explain'), user_id NULL, session_id, provider, model, prompt_version, input_tokens, output_tokens, latency_ms, cost_estimate NUMERIC(10,6), status ('ok','error','blocked','fallback'), request_redacted JSONB, response JSONB, grounding_check JSONB`. Retention 90 days (job purges).
 
-**assistant_conversations / assistant_messages** — `conversation_id, role, content, tool_calls JSONB, cited_product_ids UUID[]`.
+**assistant_conversations / assistant_messages / assistant_actions** (built in migration 0014) — conversations belong to one user (`user_id`, `title`, `message_count`); messages: `role ('user','assistant')`, `content` (1–4000 chars), `mode ('ai','search','safety','fallback','blocked')` set exactly for assistant messages, `notice`, snapshots `products`, `sources`, `follow_ups`, `links`, `tools` (names and ok flags only), `action_id`, `interaction_id → ai_interactions`; a trigger forbids editing messages (only `action_id` may be nulled when an action is deleted). Actions: `kind ('quote_request')`, `payload`, `summary`, `status ('pending','confirmed','cancelled')` with `decided_at` set exactly when decided, `result` required when confirmed, `expires_at` (expiry computed on read). Deleting a conversation cascades to its messages and actions; a lead created by a confirmed action stays.
+
+**knowledge_documents / knowledge_chunks** (migration 0014) — documents: `slug` (unique per organisation, lowercase words), `title`, `doc_type`, `category ('general','solar','cctv','purifier')`, `audience ('customer','staff','technician')`, `version`, `status ('approved','draft','withdrawn')` with approver and date required when approved, `content_hash`, `chunk_count`. Chunks: `position` (unique per document), `heading`, `audience`, `content`, `word_count`, generated `search tsvector` (heading weight A, body B) with a GIN index. `ai_interactions` also accepts feature `assistant` and statuses `blocked`, `unsafe`, `no_answer`, `timeout`; `leads.source` accepts `assistant`.
 
 **audit_logs** — `actor_id NULL, actor_type ('user','system','customer'), action ('quotation.approve','product.price_change','user.role_change','payment.void', …), entity_type, entity_id, before JSONB, after JSONB, ip, user_agent, request_id`. Append-only (trigger blocks UPDATE/DELETE). Index `(organization_id, entity_type, entity_id)`, `(organization_id, created_at DESC)`.
 

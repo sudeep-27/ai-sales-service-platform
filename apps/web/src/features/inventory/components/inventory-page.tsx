@@ -41,7 +41,10 @@ export function InventoryPage() {
   if (!can(user, "inventory:read")) {
     return (
       <>
-        <PageHeader title="Inventory" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Inventory" }]} />
+        <PageHeader
+          title="Inventory"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Inventory" }]}
+        />
         <AccessDenied description="Inventory is available to staff." />
       </>
     );
@@ -55,7 +58,10 @@ function InventoryContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const state = useMemo(() => parseInventoryState(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const state = useMemo(
+    () => parseInventoryState(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
   const go = (next: InventoryState) => {
     const qs = serializeInventoryState(next);
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
@@ -69,17 +75,30 @@ function InventoryContent() {
         description="Stock on hand, reserved for orders and available, with a full history of every change."
         breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Inventory" }]}
       />
-      <div role="tablist" aria-label="Inventory views" className="mb-4 inline-flex rounded-lg border bg-card p-1">
+      <div
+        role="tablist"
+        aria-label="Inventory views"
+        className="mb-4 inline-flex rounded-lg border bg-card p-1"
+      >
         {(["stock", "movements"] as const).map((view) => (
           <button
             key={view}
             role="tab"
             type="button"
             aria-selected={state.view === view}
-            onClick={() => go({ ...state, view, movements: { ...state.movements, page: 1 }, stock: { ...state.stock, page: 1 } })}
+            onClick={() =>
+              go({
+                ...state,
+                view,
+                movements: { ...state.movements, page: 1 },
+                stock: { ...state.stock, page: 1 },
+              })
+            }
             className={cn(
               "rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
-              state.view === view ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground",
+              state.view === view
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {view === "stock" ? "Stock levels" : "Movement history"}
@@ -107,9 +126,13 @@ function StockView({
   locations: { id: string; name: string; type: "warehouse" | "van" }[];
 }) {
   const stock = useAsync(() => listStock(state.stock), [state.stock]);
-  const [dialog, setDialog] = useState<{ kind: "receipt" | "adjustment"; target: StockTarget } | null>(null);
+  const [dialog, setDialog] = useState<{
+    kind: "receipt" | "adjustment";
+    target: StockTarget;
+  } | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
-  const locationName = (id: string) => locations.find((l) => l.id === id)?.name ?? "Unknown location";
+  const locationName = (id: string) =>
+    locations.find((l) => l.id === id)?.name ?? "Unknown location";
 
   useEffect(() => {
     if (draft === null) return;
@@ -137,7 +160,10 @@ function StockView({
       header: "Product",
       cell: (row) => (
         <div className="min-w-0">
-          <Link href={`/app/products/${row.product_id}`} className="font-medium hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+          <Link
+            href={`/app/products/${row.product_id}`}
+            className="font-medium hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
             {row.name}
           </Link>
           <p className="text-xs text-muted-foreground">
@@ -157,22 +183,44 @@ function StockView({
           <ul className="space-y-0.5 text-xs">
             {row.locations.map((level) => (
               <li key={level.location_id}>
-                {locationName(level.location_id)}: <span className="tabular font-medium">{formatNumber(level.available)}</span>
-                {level.reserved > 0 ? <span className="text-muted-foreground"> ({formatNumber(level.reserved)} reserved)</span> : null}
+                {locationName(level.location_id)}:{" "}
+                <span className="tabular font-medium">{formatNumber(level.available)}</span>
+                {level.reserved > 0 ? (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    ({formatNumber(level.reserved)} reserved)
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
         ),
     },
-    { id: "on_hand", header: "On hand", align: "right", className: "hidden sm:table-cell", cell: (row) => formatNumber(row.on_hand) },
-    { id: "reserved", header: "Reserved", align: "right", className: "hidden sm:table-cell", cell: (row) => formatNumber(row.reserved) },
+    {
+      id: "on_hand",
+      header: "On hand",
+      align: "right",
+      className: "hidden sm:table-cell",
+      cell: (row) => formatNumber(row.on_hand),
+    },
+    {
+      id: "reserved",
+      header: "Reserved",
+      align: "right",
+      className: "hidden sm:table-cell",
+      cell: (row) => formatNumber(row.reserved),
+    },
     {
       id: "available",
       header: "Available",
       align: "right",
       cell: (row) => (
         <span className="inline-flex items-center gap-2">
-          {row.is_out ? <Badge variant="danger">Out</Badge> : row.is_low ? <Badge variant="warning">Low</Badge> : null}
+          {row.is_out ? (
+            <Badge variant="danger">Out</Badge>
+          ) : row.is_low ? (
+            <Badge variant="warning">Low</Badge>
+          ) : null}
           <span className="tabular font-medium">{formatNumber(row.available)}</span>
         </span>
       ),
@@ -191,11 +239,21 @@ function StockView({
       className: canManage ? undefined : "hidden",
       cell: (row) => (
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="sm" disabled={locations.length === 0} onClick={() => setDialog({ kind: "receipt", target: target(row) })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={locations.length === 0}
+            onClick={() => setDialog({ kind: "receipt", target: target(row) })}
+          >
             <PackagePlus aria-hidden />
             <span className="sr-only sm:not-sr-only">Receive</span>
           </Button>
-          <Button variant="ghost" size="sm" disabled={locations.length === 0} onClick={() => setDialog({ kind: "adjustment", target: target(row) })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={locations.length === 0}
+            onClick={() => setDialog({ kind: "adjustment", target: target(row) })}
+          >
             <SlidersHorizontal aria-hidden />
             <span className="sr-only sm:not-sr-only">Adjust</span>
           </Button>
@@ -213,7 +271,11 @@ function StockView({
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Stock status" className="inline-flex rounded-md border bg-card p-0.5">
+        <div
+          role="group"
+          aria-label="Stock status"
+          className="inline-flex rounded-md border bg-card p-0.5"
+        >
           {STATUS_TABS.map((tab) => (
             <button
               key={tab.value}
@@ -222,7 +284,9 @@ function StockView({
               onClick={() => updateStock({ status: tab.value })}
               className={cn(
                 "rounded px-2.5 py-1 text-sm focus-visible:outline-2 focus-visible:outline-ring",
-                state.stock.status === tab.value ? "bg-secondary font-medium" : "text-muted-foreground hover:text-foreground",
+                state.stock.status === tab.value
+                  ? "bg-secondary font-medium"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {tab.label}
@@ -240,7 +304,11 @@ function StockView({
           <Label htmlFor="stock-sort" className="sr-only">
             Sort by
           </Label>
-          <Select id="stock-sort" value={state.stock.sort} onChange={(e) => updateStock({ sort: e.target.value as StockSort })}>
+          <Select
+            id="stock-sort"
+            value={state.stock.sort}
+            onChange={(e) => updateStock({ sort: e.target.value as StockSort })}
+          >
             <option value="name">Name (A–Z)</option>
             <option value="-name">Name (Z–A)</option>
             <option value="sku">SKU</option>
@@ -260,7 +328,11 @@ function StockView({
         empty={
           <EmptyState
             title={state.stock.status === "low" ? "Nothing is running low" : "No stock items match"}
-            description={state.stock.status === "low" ? "Products reach this list when availability falls to their alert level." : "Try another search."}
+            description={
+              state.stock.status === "low"
+                ? "Products reach this list when availability falls to their alert level."
+                : "Try another search."
+            }
           />
         }
         footer={
@@ -291,20 +363,35 @@ function StockView({
   );
 }
 
-function MovementsView({ state, go }: { state: InventoryState; go: (next: InventoryState) => void }) {
+function MovementsView({
+  state,
+  go,
+}: {
+  state: InventoryState;
+  go: (next: InventoryState) => void;
+}) {
   const movements = useAsync(() => listMovements(state.movements), [state.movements]);
-  const productLabel = movements.data?.items[0] && state.movements.productId
-    ? `${movements.data.items[0].product_name} (${movements.data.items[0].sku})`
-    : null;
+  const productLabel =
+    movements.data?.items[0] && state.movements.productId
+      ? `${movements.data.items[0].product_name} (${movements.data.items[0].sku})`
+      : null;
 
   const columns: Column<StockMovement>[] = [
-    { id: "when", header: "When", cell: (m) => <span className="whitespace-nowrap">{formatDateTime(m.created_at)}</span> },
+    {
+      id: "when",
+      header: "When",
+      cell: (m) => <span className="whitespace-nowrap">{formatDateTime(m.created_at)}</span>,
+    },
     {
       id: "product",
       header: "Product",
       cell: (m) => (
-        <Link href={`/app/products/${m.product_id}`} className="hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-          <span className="font-mono text-xs">{m.sku}</span> <span className="hidden md:inline">· {m.product_name}</span>
+        <Link
+          href={`/app/products/${m.product_id}`}
+          className="hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <span className="font-mono text-xs">{m.sku}</span>{" "}
+          <span className="hidden md:inline">· {m.product_name}</span>
         </Link>
       ),
     },
@@ -314,7 +401,9 @@ function MovementsView({ state, go }: { state: InventoryState; go: (next: Invent
       header: "Units",
       align: "right",
       cell: (m) => (
-        <span className={cn("tabular font-medium", m.quantity > 0 ? "text-success" : "text-danger")}>
+        <span
+          className={cn("tabular font-medium", m.quantity > 0 ? "text-success" : "text-danger")}
+        >
           {m.quantity > 0 ? "+" : "−"}
           {formatNumber(Math.abs(m.quantity))}
         </span>
@@ -327,7 +416,12 @@ function MovementsView({ state, go }: { state: InventoryState; go: (next: Invent
       className: "hidden md:table-cell",
       cell: (m) => `${formatNumber(m.on_hand_after)} / ${formatNumber(m.reserved_after)}`,
     },
-    { id: "location", header: "Location", className: "hidden lg:table-cell", cell: (m) => m.location_name },
+    {
+      id: "location",
+      header: "Location",
+      className: "hidden lg:table-cell",
+      cell: (m) => m.location_name,
+    },
     {
       id: "why",
       header: "Reason / by",
@@ -349,7 +443,9 @@ function MovementsView({ state, go }: { state: InventoryState; go: (next: Invent
             Showing {productLabel ?? "one product"}
             <button
               type="button"
-              onClick={() => go({ ...state, movements: { ...state.movements, productId: null, page: 1 } })}
+              onClick={() =>
+                go({ ...state, movements: { ...state.movements, productId: null, page: 1 } })
+              }
               className="rounded focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X aria-hidden className="size-3" />
@@ -365,7 +461,14 @@ function MovementsView({ state, go }: { state: InventoryState; go: (next: Invent
             id="movement-type"
             value={state.movements.type}
             onChange={(e) =>
-              go({ ...state, movements: { ...state.movements, type: e.target.value as MovementType | "all", page: 1 } })
+              go({
+                ...state,
+                movements: {
+                  ...state.movements,
+                  type: e.target.value as MovementType | "all",
+                  page: 1,
+                },
+              })
             }
           >
             <option value="all">All changes</option>
@@ -385,7 +488,12 @@ function MovementsView({ state, go }: { state: InventoryState; go: (next: Invent
         status={movements.status}
         error={movements.error}
         onRetry={movements.reload}
-        empty={<EmptyState title="No stock changes yet" description="Receipts, adjustments and order reservations appear here." />}
+        empty={
+          <EmptyState
+            title="No stock changes yet"
+            description="Receipts, adjustments and order reservations appear here."
+          />
+        }
         footer={
           movements.data && movements.data.total > 0 ? (
             <Pagination

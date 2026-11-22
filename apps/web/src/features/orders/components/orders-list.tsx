@@ -40,7 +40,10 @@ export function OrdersList() {
   if (!can(user, "order:read")) {
     return (
       <>
-        <PageHeader title="Orders" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Orders" }]} />
+        <PageHeader
+          title="Orders"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Orders" }]}
+        />
         <AccessDenied description="Orders are available to admins, sales executives and customers." />
       </>
     );
@@ -54,7 +57,10 @@ function OrdersListContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const query = useMemo(() => parseOrderQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const query = useMemo(
+    () => parseOrderQuery(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
   const orders = useAsync(() => ordersApi.list(query), [query]);
 
   const go = (next: OrderQuery) => {
@@ -89,16 +95,28 @@ function OrdersListContent() {
           {o.quotation_number ? (
             <p className="text-xs text-muted-foreground">
               from {o.quotation_number}
-              {o.quotation_revision && o.quotation_revision > 1 ? ` rev ${o.quotation_revision}` : ""}
+              {o.quotation_revision && o.quotation_revision > 1
+                ? ` rev ${o.quotation_revision}`
+                : ""}
             </p>
           ) : null}
         </div>
       ),
     },
-    { id: "customer", header: "Customer", className: isCustomer ? "hidden" : undefined, cell: (o) => o.customer_name },
+    {
+      id: "customer",
+      header: "Customer",
+      className: isCustomer ? "hidden" : undefined,
+      cell: (o) => o.customer_name,
+    },
     { id: "status", header: "Status", cell: (o) => <StatusBadge status={o.status} /> },
     { id: "payment", header: "Payment", cell: (o) => <StatusBadge status={o.payment_status} /> },
-    { id: "created", header: "Ordered", className: "hidden lg:table-cell", cell: (o) => formatDate(o.created_at) },
+    {
+      id: "created",
+      header: "Ordered",
+      className: "hidden lg:table-cell",
+      cell: (o) => formatDate(o.created_at),
+    },
     {
       id: "total",
       header: "Total",
@@ -111,7 +129,11 @@ function OrdersListContent() {
       header: "Balance due",
       align: "right",
       cell: (o) => (
-        <span className={o.balance_due === "0.00" ? "text-muted-foreground tabular" : "font-medium tabular"}>
+        <span
+          className={
+            o.balance_due === "0.00" ? "tabular text-muted-foreground" : "tabular font-medium"
+          }
+        >
           {formatMoney(o.balance_due)}
         </span>
       ),
@@ -142,7 +164,11 @@ function OrdersListContent() {
           <Label htmlFor="order-status" className="sr-only">
             Status
           </Label>
-          <Select id="order-status" value={query.status} onChange={(e) => update({ status: e.target.value as OrderStatusFilter })}>
+          <Select
+            id="order-status"
+            value={query.status}
+            onChange={(e) => update({ status: e.target.value as OrderStatusFilter })}
+          >
             {ORDER_STATUS_FILTERS.map((value) => (
               <option key={value} value={value}>
                 {ORDER_STATUS_LABELS[value]}
@@ -154,7 +180,11 @@ function OrdersListContent() {
           <Label htmlFor="order-payment" className="sr-only">
             Payment
           </Label>
-          <Select id="order-payment" value={query.payment} onChange={(e) => update({ payment: e.target.value as PaymentFilter })}>
+          <Select
+            id="order-payment"
+            value={query.payment}
+            onChange={(e) => update({ payment: e.target.value as PaymentFilter })}
+          >
             {PAYMENT_FILTERS.map((value) => (
               <option key={value} value={value}>
                 {PAYMENT_FILTER_LABELS[value]}
@@ -166,7 +196,11 @@ function OrdersListContent() {
           <Label htmlFor="order-sort" className="sr-only">
             Sort by
           </Label>
-          <Select id="order-sort" value={query.sort} onChange={(e) => update({ sort: e.target.value as OrderSort })}>
+          <Select
+            id="order-sort"
+            value={query.sort}
+            onChange={(e) => update({ sort: e.target.value as OrderSort })}
+          >
             {Object.entries(ORDER_SORT_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}

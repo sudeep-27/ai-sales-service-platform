@@ -50,10 +50,23 @@ function apiLead(patch: Partial<ApiLeadDetail> = {}): ApiLeadDetail {
     ],
     score_rules_version: "lead-score-v1",
     activities: [
-      { id: "a1", type: "call", summary: "Called", outcome: null, occurred_at: "2026-10-10T04:30:00Z", actor_name: null },
+      {
+        id: "a1",
+        type: "call",
+        summary: "Called",
+        outcome: null,
+        occurred_at: "2026-10-10T04:30:00Z",
+        actor_name: null,
+      },
     ],
     quotations: [
-      { id: "q1", quotation_number: "QT-2026-00001", status: "sent", grand_total: "196840.00", created_at: "2026-10-11T04:30:00Z" },
+      {
+        id: "q1",
+        quotation_number: "QT-2026-00001",
+        status: "sent",
+        grand_total: "196840.00",
+        created_at: "2026-10-11T04:30:00Z",
+      },
     ],
     converted_order_number: null,
     ...patch,
@@ -80,7 +93,14 @@ describe("API mapping", () => {
   });
 
   it("maps list items without detail-only data", () => {
-    const { score_reasons, activities, quotations, converted_order_number, score_rules_version, ...item } = apiLead();
+    const {
+      score_reasons,
+      activities,
+      quotations,
+      converted_order_number,
+      score_rules_version,
+      ...item
+    } = apiLead();
     void [score_reasons, activities, quotations, converted_order_number, score_rules_version];
     const lead = toLead(item);
     expect(lead.activities).toEqual([]);
@@ -89,7 +109,15 @@ describe("API mapping", () => {
   });
 
   it("builds list parameters with API names", () => {
-    const params = toListParams({ ...DEFAULT_LEAD_QUERY, q: " Ravi ", owner: "me", category: "solar", overdueOnly: true, sortKey: "nextFollowUpAt", sortDir: "asc" });
+    const params = toListParams({
+      ...DEFAULT_LEAD_QUERY,
+      q: " Ravi ",
+      owner: "me",
+      category: "solar",
+      overdueOnly: true,
+      sortKey: "nextFollowUpAt",
+      sortDir: "asc",
+    });
     expect(params.toString()).toBe(
       "status=open&sort=next_follow_up_at&dir=asc&page=1&page_size=10&q=Ravi&category=solar&owner=me&overdue=true",
     );
@@ -97,7 +125,14 @@ describe("API mapping", () => {
 
   it("builds the create body from a validated form", () => {
     const form = validateLeadForm(
-      { ...EMPTY_LEAD_FORM, customerName: "Test Customer", phone: "9845012345", city: "Hassan", category: "cctv", nextFollowUpDate: "2026-10-20" },
+      {
+        ...EMPTY_LEAD_FORM,
+        customerName: "Test Customer",
+        phone: "9845012345",
+        city: "Hassan",
+        category: "cctv",
+        nextFollowUpDate: "2026-10-20",
+      },
       TODAY,
       fromDateInputValue,
     );
@@ -130,13 +165,27 @@ describe("validation", () => {
     const result = validateLeadForm(EMPTY_LEAD_FORM, TODAY, fromDateInputValue);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(Object.keys(result.errors).sort()).toEqual(["category", "city", "customerName", "nextFollowUpDate", "phone"]);
+      expect(Object.keys(result.errors).sort()).toEqual([
+        "category",
+        "city",
+        "customerName",
+        "nextFollowUpDate",
+        "phone",
+      ]);
     }
   });
 
   it("returns clean values for a valid form", () => {
     const result = validateLeadForm(
-      { ...EMPTY_LEAD_FORM, customerName: " Ravi Gowda ", phone: "9845012345", city: "Mysuru", category: "solar", estimatedValue: "1,85,000", nextFollowUpDate: "2026-10-20" },
+      {
+        ...EMPTY_LEAD_FORM,
+        customerName: " Ravi Gowda ",
+        phone: "9845012345",
+        city: "Mysuru",
+        category: "solar",
+        estimatedValue: "1,85,000",
+        nextFollowUpDate: "2026-10-20",
+      },
       TODAY,
       fromDateInputValue,
     );
@@ -150,33 +199,80 @@ describe("validation", () => {
 
   it("follows the same status rules as the API", () => {
     const blank = { lostReason: "", nextFollowUpDate: "", note: "" };
-    const lost = validateStatusChange({ ...blank, status: "lost" }, "contacted", TODAY, fromDateInputValue);
+    const lost = validateStatusChange(
+      { ...blank, status: "lost" },
+      "contacted",
+      TODAY,
+      fromDateInputValue,
+    );
     expect(lost.ok).toBe(false);
-    const openWithoutDate = validateStatusChange({ ...blank, status: "qualified" }, "contacted", TODAY, fromDateInputValue);
+    const openWithoutDate = validateStatusChange(
+      { ...blank, status: "qualified" },
+      "contacted",
+      TODAY,
+      fromDateInputValue,
+    );
     expect(openWithoutDate.ok).toBe(false);
-    const won = validateStatusChange({ ...blank, status: "won" }, "quoted", TODAY, fromDateInputValue);
+    const won = validateStatusChange(
+      { ...blank, status: "won" },
+      "quoted",
+      TODAY,
+      fromDateInputValue,
+    );
     expect(won.ok).toBe(false); // only an accepted quotation wins a lead
-    const jump = validateStatusChange({ ...blank, status: "quoted", nextFollowUpDate: "2026-10-20" }, "new", TODAY, fromDateInputValue);
+    const jump = validateStatusChange(
+      { ...blank, status: "quoted", nextFollowUpDate: "2026-10-20" },
+      "new",
+      TODAY,
+      fromDateInputValue,
+    );
     expect(jump.ok).toBe(false);
-    const reopen = validateStatusChange({ ...blank, status: "contacted", nextFollowUpDate: "2026-10-20" }, "lost", TODAY, fromDateInputValue);
+    const reopen = validateStatusChange(
+      { ...blank, status: "contacted", nextFollowUpDate: "2026-10-20" },
+      "lost",
+      TODAY,
+      fromDateInputValue,
+    );
     expect(reopen.ok).toBe(true);
     expect(LEAD_TRANSITIONS.won).toEqual([]);
   });
 
   it("requires a meaningful activity summary", () => {
-    expect(validateActivity({ type: "call", summary: "hi", outcome: "", nextFollowUpDate: "" }, TODAY, fromDateInputValue).ok).toBe(false);
-    expect(validateActivity({ type: "call", summary: "Called the customer", outcome: "", nextFollowUpDate: "" }, TODAY, fromDateInputValue).ok).toBe(true);
+    expect(
+      validateActivity(
+        { type: "call", summary: "hi", outcome: "", nextFollowUpDate: "" },
+        TODAY,
+        fromDateInputValue,
+      ).ok,
+    ).toBe(false);
+    expect(
+      validateActivity(
+        { type: "call", summary: "Called the customer", outcome: "", nextFollowUpDate: "" },
+        TODAY,
+        fromDateInputValue,
+      ).ok,
+    ).toBe(true);
   });
 });
 
 describe("url state", () => {
   it("round-trips non-default filters and ignores junk", () => {
-    const query = { ...DEFAULT_LEAD_QUERY, q: "Mysuru", status: "won" as const, category: "solar", owner: "me", overdueOnly: true, page: 3 };
+    const query = {
+      ...DEFAULT_LEAD_QUERY,
+      q: "Mysuru",
+      status: "won" as const,
+      category: "solar",
+      owner: "me",
+      overdueOnly: true,
+      page: 3,
+    };
     expect(parseLeadQuery(new URLSearchParams(serializeLeadQuery(query)))).toEqual(query);
     expect(serializeLeadQuery(DEFAULT_LEAD_QUERY)).toBe("");
-    expect(parseLeadQuery(new URLSearchParams("status=bogus&sort=evil&page=-4&owner=../x&category=Bad Slug"))).toEqual(
-      DEFAULT_LEAD_QUERY,
-    );
+    expect(
+      parseLeadQuery(
+        new URLSearchParams("status=bogus&sort=evil&page=-4&owner=../x&category=Bad Slug"),
+      ),
+    ).toEqual(DEFAULT_LEAD_QUERY);
     expect(hasActiveFilters(DEFAULT_LEAD_QUERY)).toBe(false);
   });
 });

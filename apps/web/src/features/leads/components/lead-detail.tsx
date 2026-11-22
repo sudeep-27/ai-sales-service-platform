@@ -55,7 +55,12 @@ import {
   isOpen,
   isOverdue,
 } from "../types";
-import { type ActivityFormField, type ActivityFormValues, type FieldErrors, validateActivity } from "../validation";
+import {
+  type ActivityFormField,
+  type ActivityFormValues,
+  type FieldErrors,
+  validateActivity,
+} from "../validation";
 import { LeadScoreCard } from "./lead-score-card";
 import { StatusDialog } from "./status-dialog";
 
@@ -73,14 +78,23 @@ const ACTIVITY_ICONS: Record<ActivityType, TimelineItem["icon"]> = {
 };
 
 /** Activity types whose summary already says everything (no "Type ·" prefix). */
-const SYSTEM_ACTIVITIES: readonly ActivityType[] = ["status_change", "assignment", "created", "quotation", "conversion"];
+const SYSTEM_ACTIVITIES: readonly ActivityType[] = [
+  "status_change",
+  "assignment",
+  "created",
+  "quotation",
+  "conversion",
+];
 
 export function LeadDetail({ id }: { id: string }) {
   const { user } = useSession();
   if (!can(user, "lead:read")) {
     return (
       <>
-        <PageHeader title="Lead" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Lead" }]} />
+        <PageHeader
+          title="Lead"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Lead" }]}
+        />
         <AccessDenied description="Leads are available to admins and sales executives." />
       </>
     );
@@ -125,7 +139,13 @@ function LeadDetailContent({ id }: { id: string }) {
       </>
     );
   }
-  return <LeadView lead={lead.data} reps={reps.data ?? []} breadcrumbs={breadcrumbs(lead.data.customerName)} />;
+  return (
+    <LeadView
+      lead={lead.data}
+      reps={reps.data ?? []}
+      breadcrumbs={breadcrumbs(lead.data.customerName)}
+    />
+  );
 }
 
 function LeadView({
@@ -178,7 +198,9 @@ function LeadView({
                 </a>
               </Button>
             ) : null}
-            {canChangeStatus ? <Button onClick={() => setStatusOpen(true)}>Change status</Button> : null}
+            {canChangeStatus ? (
+              <Button onClick={() => setStatusOpen(true)}>Change status</Button>
+            ) : null}
           </>
         }
       />
@@ -198,7 +220,10 @@ function LeadView({
             <dl className="mt-4 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
               <Detail label="Phone">
                 {lead.phone ? (
-                  <a href={`tel:${lead.phone}`} className="font-mono hover:text-primary hover:underline">
+                  <a
+                    href={`tel:${lead.phone}`}
+                    className="font-mono hover:text-primary hover:underline"
+                  >
                     {lead.phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")}
                   </a>
                 ) : (
@@ -222,16 +247,21 @@ function LeadView({
               <Detail label="Next follow-up">
                 {lead.nextFollowUpAt ? (
                   <span className={cn(isOverdue(lead, now) && "font-medium text-danger")}>
-                    {formatDate(lead.nextFollowUpAt)} ({formatRelativeDays(lead.nextFollowUpAt, now)})
+                    {formatDate(lead.nextFollowUpAt)} (
+                    {formatRelativeDays(lead.nextFollowUpAt, now)})
                   </span>
                 ) : (
                   "—"
                 )}
               </Detail>
-              <Detail label="Requirements">{lead.requirementsComplete ? "Complete" : "Incomplete"}</Detail>
+              <Detail label="Requirements">
+                {lead.requirementsComplete ? "Complete" : "Incomplete"}
+              </Detail>
               <Detail label="Last activity">{formatRelativeDays(lead.lastActivityAt, now)}</Detail>
             </dl>
-            {lead.notes ? <p className="mt-4 border-t pt-4 text-sm whitespace-pre-line">{lead.notes}</p> : null}
+            {lead.notes ? (
+              <p className="mt-4 border-t pt-4 text-sm whitespace-pre-line">{lead.notes}</p>
+            ) : null}
           </section>
 
           <section aria-labelledby="activity-heading" className="rounded-lg border bg-card p-5">
@@ -279,14 +309,23 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-function OwnerCard({ lead, reps, ownerName }: { lead: Lead; reps: SalesRep[]; ownerName: string | null }) {
+function OwnerCard({
+  lead,
+  reps,
+  ownerName,
+}: {
+  lead: Lead;
+  reps: SalesRep[];
+  ownerName: string | null;
+}) {
   const repository = useLeadsRepository();
   const { user } = useSession();
   const toast = useToast();
   const [selected, setSelected] = useState(lead.assignedTo ?? "");
   const [saving, setSaving] = useState(false);
   const canAssign = can(user, "lead:assign");
-  const canClaim = !canAssign && lead.assignedTo === null && can(user, "lead:write") && isOpen(lead.status);
+  const canClaim =
+    !canAssign && lead.assignedTo === null && can(user, "lead:write") && isOpen(lead.status);
 
   const assign = async (userId: string | null) => {
     setSaving(true);
@@ -307,10 +346,17 @@ function OwnerCard({ lead, reps, ownerName }: { lead: Lead; reps: SalesRep[]; ow
         <Users aria-hidden className="size-4 text-muted-foreground" />
         Owner
       </h2>
-      <p className={cn("mt-2 text-sm", !ownerName && "text-muted-foreground italic")}>{ownerName ?? "Unassigned"}</p>
+      <p className={cn("mt-2 text-sm", !ownerName && "text-muted-foreground italic")}>
+        {ownerName ?? "Unassigned"}
+      </p>
       {canAssign && isOpen(lead.status) ? (
         <div className="mt-3 flex gap-2">
-          <Select aria-label="Assign to" value={selected} onChange={(e) => setSelected(e.target.value)} className="flex-1">
+          <Select
+            aria-label="Assign to"
+            value={selected}
+            onChange={(e) => setSelected(e.target.value)}
+            className="flex-1"
+          >
             <option value="">Unassigned</option>
             {reps.map((r) => (
               <option key={r.id} value={r.id}>
@@ -328,12 +374,19 @@ function OwnerCard({ lead, reps, ownerName }: { lead: Lead; reps: SalesRep[]; ow
           </Button>
         </div>
       ) : canClaim ? (
-        <Button variant="outline" className="mt-3 w-full" disabled={saving} onClick={() => assign(user.id)}>
+        <Button
+          variant="outline"
+          className="mt-3 w-full"
+          disabled={saving}
+          onClick={() => assign(user.id)}
+        >
           Assign to me
         </Button>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">
-          {isOpen(lead.status) ? "Only admins can reassign leads." : "Closed leads keep their owner."}
+          {isOpen(lead.status)
+            ? "Only admins can reassign leads."
+            : "Closed leads keep their owner."}
         </p>
       )}
     </section>
@@ -351,7 +404,10 @@ function ConversionCard({ lead, canQuote }: { lead: Lead; canQuote: boolean }) {
         <p className="mt-2 rounded-md bg-success-subtle px-3 py-2 text-sm">
           Won: became order{" "}
           {lead.convertedOrderId ? (
-            <Link href={`/app/orders/${lead.convertedOrderId}`} className="font-mono font-medium hover:underline">
+            <Link
+              href={`/app/orders/${lead.convertedOrderId}`}
+              className="font-mono font-medium hover:underline"
+            >
               {lead.convertedOrderNumber}
             </Link>
           ) : (
@@ -366,7 +422,10 @@ function ConversionCard({ lead, canQuote }: { lead: Lead; canQuote: boolean }) {
         <ul className="mt-3 space-y-2 text-sm">
           {lead.quotations.map((q) => (
             <li key={q.id} className="flex items-center justify-between gap-2">
-              <Link href={`/app/quotations/${q.id}`} className="font-mono text-xs hover:text-primary hover:underline">
+              <Link
+                href={`/app/quotations/${q.id}`}
+                className="font-mono text-xs hover:text-primary hover:underline"
+              >
                 {q.number}
               </Link>
               <span className="flex items-center gap-2">
@@ -386,13 +445,19 @@ function ConversionCard({ lead, canQuote }: { lead: Lead; canQuote: boolean }) {
         </Button>
       ) : null}
       <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
-        Sending a quotation moves the lead to Quoted; it is marked Won automatically when the customer accepts.
+        Sending a quotation moves the lead to Quoted; it is marked Won automatically when the
+        customer accepts.
       </p>
     </section>
   );
 }
 
-const EMPTY_ACTIVITY: ActivityFormValues = { type: "call", summary: "", outcome: "", nextFollowUpDate: "" };
+const EMPTY_ACTIVITY: ActivityFormValues = {
+  type: "call",
+  summary: "",
+  outcome: "",
+  nextFollowUpDate: "",
+};
 
 function ActivityForm({ lead }: { lead: Lead }) {
   const repository = useLeadsRepository();
@@ -426,7 +491,11 @@ function ActivityForm({ lead }: { lead: Lead }) {
   };
 
   return (
-    <form noValidate onSubmit={submit} className="mt-4 grid gap-3 rounded-md border bg-secondary/40 p-4 sm:grid-cols-[10rem_1fr]">
+    <form
+      noValidate
+      onSubmit={submit}
+      className="mt-4 grid gap-3 rounded-md border bg-secondary/40 p-4 sm:grid-cols-[10rem_1fr]"
+    >
       <FormField label="Type" required error={errors.type}>
         {(field) => (
           <Select {...field} value={values.type} onChange={(e) => set("type", e.target.value)}>
@@ -451,11 +520,20 @@ function ActivityForm({ lead }: { lead: Lead }) {
       </FormField>
       <FormField label="Outcome" error={errors.outcome} className="sm:col-start-2">
         {(field) => (
-          <Input {...field} placeholder="e.g. Interested, call back Friday" value={values.outcome} onChange={(e) => set("outcome", e.target.value)} />
+          <Input
+            {...field}
+            placeholder="e.g. Interested, call back Friday"
+            value={values.outcome}
+            onChange={(e) => set("outcome", e.target.value)}
+          />
         )}
       </FormField>
       <div className="flex flex-col gap-3 sm:col-start-2 sm:flex-row sm:items-end sm:justify-between">
-        <FormField label="Move next follow-up to" error={errors.nextFollowUpDate} className="sm:w-56">
+        <FormField
+          label="Move next follow-up to"
+          error={errors.nextFollowUpDate}
+          className="sm:w-56"
+        >
           {(field) => (
             <Input
               {...field}
@@ -467,7 +545,11 @@ function ActivityForm({ lead }: { lead: Lead }) {
           )}
         </FormField>
         <Button type="submit" disabled={saving}>
-          {saving ? <LoaderCircle aria-hidden className="animate-spin" /> : <CalendarClock aria-hidden />}
+          {saving ? (
+            <LoaderCircle aria-hidden className="animate-spin" />
+          ) : (
+            <CalendarClock aria-hidden />
+          )}
           Log activity
         </Button>
       </div>

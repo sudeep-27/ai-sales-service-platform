@@ -1,0 +1,72 @@
+name: E2E · Playwright
+
+# The critical browser journeys (apps/web/e2e). Playwright starts the API on :8001 with its
+# own throwaway database (voltline_e2e, recreated per run) and the web app on :3001.
+on:
+  pull_request:
+    paths: ["apps/**", ".github/workflows/e2e.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/**", ".github/workflows/e2e.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: voltline_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      # The e2e server derives voltline_e2e on this server from it.
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/voltline_test
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: API dependencies (locked)
+        working-directory: apps/api
+        run: uv sync --locked
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Web dependencies (locked)
+        working-directory: apps/web
+        run: pnpm install --frozen-lockfile
+      - name: Chromium for Playwright
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests
+        working-directory: apps/web
+        run: pnpm e2e
+      - name: Keep the report when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7

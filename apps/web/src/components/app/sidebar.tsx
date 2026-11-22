@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 
+import { useToast } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS, initials } from "@/features/session/roles";
 import { useSession } from "@/features/session/session-provider";
@@ -17,6 +18,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { user, signOut } = useSession();
   const [signingOut, setSigningOut] = useState(false);
+  const toast = useToast();
   const sections = navForUser(user);
 
   return (
@@ -33,23 +35,6 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <ul className="space-y-0.5">
               {section.items.map((item) => {
                 const active = isActive(pathname, item.href);
-                if (item.plannedPhase !== undefined) {
-                  return (
-                    <li key={item.href}>
-                      <span
-                        aria-disabled="true"
-                        title={`Planned for Phase ${item.plannedPhase} of the roadmap`}
-                        className="flex cursor-not-allowed items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground/70"
-                      >
-                        <item.icon aria-hidden className="size-4" />
-                        <span className="flex-1">{item.label}</span>
-                        <span className="rounded border px-1.5 text-[10px] font-medium">
-                          <span className="sr-only">Not available yet, planned for </span>Phase {item.plannedPhase}
-                        </span>
-                      </span>
-                    </li>
-                  );
-                }
                 return (
                   <li key={item.href}>
                     <Link
@@ -75,7 +60,10 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
       <div className="space-y-2 border-t p-3">
         <div className="flex items-center gap-2.5 px-1">
-          <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-secondary text-xs font-semibold">
+          <span
+            aria-hidden
+            className="flex size-8 items-center justify-center rounded-full bg-secondary text-xs font-semibold"
+          >
             {initials(user.name)}
           </span>
           <div className="min-w-0 flex-1">
@@ -89,7 +77,15 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             disabled={signingOut}
             onClick={async () => {
               setSigningOut(true);
-              await signOut();
+              try {
+                await signOut();
+              } catch (error) {
+                setSigningOut(false);
+                toast.error(
+                  "Could not sign out",
+                  error instanceof Error ? error.message : "Check your connection and try again.",
+                );
+              }
             }}
           >
             <LogOut aria-hidden />

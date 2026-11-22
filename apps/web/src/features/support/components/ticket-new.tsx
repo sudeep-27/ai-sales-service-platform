@@ -93,7 +93,8 @@ function TicketForm() {
   }, [presetAsset.data, customer]);
 
   const products = useAsync<AssetListItem[]>(async () => {
-    if (staff) return values.customerId ? (await assetsApi.forCustomer(values.customerId)).items : [];
+    if (staff)
+      return values.customerId ? (await assetsApi.forCustomer(values.customerId)).items : [];
     return (await assetsApi.list({ q: "", warranty: "any", page: 1, pageSize: 100 })).items;
   }, [staff, values.customerId]);
 
@@ -112,7 +113,8 @@ function TicketForm() {
       router.push(`/app/tickets/${ticket.id}`);
     } catch (error) {
       setSaving(false);
-      if (error instanceof ApiError && error.code === "ASSET_NOT_FOUND") setErrors({ assetId: error.message });
+      if (error instanceof ApiError && error.code === "ASSET_NOT_FOUND")
+        setErrors({ assetId: error.message });
       else setFormError(error instanceof Error ? error.message : "The ticket could not be raised.");
     }
   };
@@ -152,15 +154,21 @@ function TicketForm() {
           label="Which product?"
           error={errors.assetId}
           hint={
-            products.data && products.data.length === 0
-              ? staff && !values.customerId
-                ? "Choose the customer first."
-                : "No installed products on record; the ticket can still be raised."
-              : "Choosing the product lets us check its warranty."
+            products.status === "error" && products.data === undefined
+              ? "Your products could not be loaded right now; the ticket can still be raised without one."
+              : products.data && products.data.length === 0
+                ? staff && !values.customerId
+                  ? "Choose the customer first."
+                  : "No installed products on record; the ticket can still be raised."
+                : "Choosing the product lets us check its warranty."
           }
         >
           {(control) => (
-            <Select {...control} value={values.assetId} onChange={(e) => set({ assetId: e.target.value })}>
+            <Select
+              {...control}
+              value={values.assetId}
+              onChange={(e) => set({ assetId: e.target.value })}
+            >
               <option value="">Not about a specific product</option>
               {(products.data ?? []).map((a) => (
                 <option key={a.id} value={a.id}>
@@ -189,14 +197,23 @@ function TicketForm() {
           )}
         </FormField>
         {values.category === "safety" ? (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger-subtle px-3 py-2 text-sm">
-            If there are sparks, smoke or a burning smell, switch the system off at the main switch and keep away from it.
+          <p
+            role="alert"
+            className="rounded-md border border-danger/30 bg-danger-subtle px-3 py-2 text-sm"
+          >
+            If there are sparks, smoke or a burning smell, switch the system off at the main switch
+            and keep away from it.
           </p>
         ) : null}
 
         <FormField label="Short title" required error={errors.subject}>
           {(control) => (
-            <Input {...control} maxLength={150} value={values.subject} onChange={(e) => set({ subject: e.target.value })} />
+            <Input
+              {...control}
+              maxLength={150}
+              value={values.subject}
+              onChange={(e) => set({ subject: e.target.value })}
+            />
           )}
         </FormField>
         <FormField

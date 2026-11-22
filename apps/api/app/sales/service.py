@@ -30,6 +30,7 @@ from app.identity.models import User
 from app.identity.permissions import RoleName
 from app.identity.principal import Principal
 from app.inventory import service as inventory
+from app.recommendations import service as recommendations
 from app.sales import policies
 from app.sales.models import Order, OrderItem, Payment, Quotation, QuotationItem
 from app.sales.pricing import LineAmounts, Totals, price_line, total
@@ -248,6 +249,13 @@ async def create_quotation(
             ).scalar_one_or_none()
             if lead is None or lead.customer_id != customer.id:
                 raise NotFoundError("Lead not found for this customer.", code="LEAD_NOT_FOUND")
+        if payload.recommendation_run_id is not None:
+            run = await recommendations.run_ref(session, principal, payload.recommendation_run_id)
+            if run.customer_id != customer.id:
+                raise BusinessRuleError(
+                    "That recommendation was made for a different customer.",
+                    code="RECOMMENDATION_CUSTOMER_MISMATCH",
+                )
 
         today = today_ist()
         valid_until = payload.valid_until or _default_valid_until(org, today)
@@ -259,6 +267,7 @@ async def create_quotation(
             quotation_number=await next_document_number(session, org.id, "quotation"),
             customer_id=customer.id,
             lead_id=payload.lead_id,
+            recommendation_run_id=payload.recommendation_run_id,
             valid_until=valid_until,
             currency=org.currency,
             notes=payload.notes,
@@ -821,6 +830,7 @@ async def revise(
             parent_quotation_id=source.id,
             customer_id=source.customer_id,
             lead_id=source.lead_id,
+            recommendation_run_id=source.recommendation_run_id,
             valid_until=_default_valid_until(org, today_ist()),
             currency=org.currency,
             notes=source.notes,

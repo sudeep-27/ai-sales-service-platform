@@ -35,7 +35,10 @@ export function JobsList() {
   if (!can(user, "appointment:read") || user.role === "customer") {
     return (
       <>
-        <PageHeader title="Jobs" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Jobs" }]} />
+        <PageHeader
+          title="Jobs"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Jobs" }]}
+        />
         <AccessDenied description="Jobs are available to admins, sales executives and technicians." />
       </>
     );
@@ -51,7 +54,10 @@ function JobsListContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const today = todayInputValue(useNow());
-  const query = useMemo(() => parseJobsQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const query = useMemo(
+    () => parseJobsQuery(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
   const jobs = useAsync(() => visitsApi.list(query, today), [query, today]);
   const technicians = useAsync(
     () => (canPlan ? visitsApi.technicians() : Promise.resolve<TechnicianOption[]>([])),
@@ -113,7 +119,10 @@ function JobsListContent() {
       className: isTechnician ? "hidden" : "hidden lg:table-cell",
       cell: (v) =>
         v.order_id ? (
-          <Link href={`/app/orders/${v.order_id}`} className="font-mono text-xs hover:text-primary hover:underline">
+          <Link
+            href={`/app/orders/${v.order_id}`}
+            className="font-mono text-xs hover:text-primary hover:underline"
+          >
             {v.order_number}
           </Link>
         ) : (
@@ -161,7 +170,11 @@ function JobsListContent() {
             <Label htmlFor="job-technician" className="sr-only">
               Technician
             </Label>
-            <Select id="job-technician" value={query.technician} onChange={(e) => update({ technician: e.target.value })}>
+            <Select
+              id="job-technician"
+              value={query.technician}
+              onChange={(e) => update({ technician: e.target.value })}
+            >
               <option value="">All technicians</option>
               {technicians.data.map((t) => (
                 <option key={t.id} value={t.id}>

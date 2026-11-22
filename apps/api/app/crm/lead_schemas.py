@@ -21,7 +21,9 @@ CategorySlug = Annotated[
     str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=80)
 ]
 NonNegativeMoney = Annotated[Money, Field(ge=0)]
-LeadSource = Literal["website", "recommendation", "phone", "walk_in", "referral", "other"]
+LeadSource = Literal[
+    "website", "recommendation", "assistant", "phone", "walk_in", "referral", "other"
+]
 ManualActivity = Literal["call", "visit", "whatsapp", "email", "note"]
 LeadSort = Literal[
     "customer_name", "status", "score", "estimated_value", "next_follow_up_at", "created_at"

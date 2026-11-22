@@ -30,7 +30,13 @@ interface StockChangeDialogProps {
   onSaved: () => void;
 }
 
-export function StockChangeDialog({ kind, target, locations, onClose, onSaved }: StockChangeDialogProps) {
+export function StockChangeDialog({
+  kind,
+  target,
+  locations,
+  onClose,
+  onSaved,
+}: StockChangeDialogProps) {
   const toast = useToast();
   const [draft, setDraft] = useState<StockChangeDraft>({
     locationId: locations[0]?.id ?? "",
@@ -56,10 +62,17 @@ export function StockChangeDialog({ kind, target, locations, onClose, onSaved }:
     };
     try {
       await (kind === "receipt" ? receiveStock(change) : adjustStock(change));
-      toast.success(kind === "receipt" ? "Stock received" : "Stock adjusted", `${target.sku} updated.`);
+      toast.success(
+        kind === "receipt" ? "Stock received" : "Stock adjusted",
+        `${target.sku} updated.`,
+      );
       onSaved();
     } catch (error) {
-      setFormError(error instanceof ApiError ? (error.detail ?? error.title) : "The change could not be saved.");
+      setFormError(
+        error instanceof ApiError
+          ? (error.detail ?? error.title)
+          : "The change could not be saved.",
+      );
     } finally {
       setSaving(false);
     }
@@ -90,7 +103,11 @@ export function StockChangeDialog({ kind, target, locations, onClose, onSaved }:
         ) : null}
         <FormField label="Location" required error={errors.locationId}>
           {(control) => (
-            <Select {...control} value={draft.locationId} onChange={(e) => setDraft({ ...draft, locationId: e.target.value })}>
+            <Select
+              {...control}
+              value={draft.locationId}
+              onChange={(e) => setDraft({ ...draft, locationId: e.target.value })}
+            >
               {locations.map((location) => (
                 <option key={location.id} value={location.id}>
                   {location.name}
@@ -123,10 +140,19 @@ export function StockChangeDialog({ kind, target, locations, onClose, onSaved }:
           label="Reason"
           required={kind === "adjustment"}
           error={errors.reason}
-          hint={kind === "receipt" ? "e.g. supplier invoice number" : "e.g. damaged in transit, stock count"}
+          hint={
+            kind === "receipt"
+              ? "e.g. supplier invoice number"
+              : "e.g. damaged in transit, stock count"
+          }
         >
           {(control) => (
-            <Input {...control} maxLength={300} value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} />
+            <Input
+              {...control}
+              maxLength={300}
+              value={draft.reason}
+              onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
+            />
           )}
         </FormField>
       </div>

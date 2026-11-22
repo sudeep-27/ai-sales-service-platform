@@ -12,7 +12,10 @@ import type {
 
 import { toApiParams, type ProductQuery } from "./query";
 
-export function listProducts(query: ProductQuery, signal?: AbortSignal): Promise<OffsetPage<ProductListItem>> {
+export function listProducts(
+  query: ProductQuery,
+  signal?: AbortSignal,
+): Promise<OffsetPage<ProductListItem>> {
   return apiRequest(`/api/v1/catalog/products?${toApiParams(query).toString()}`, { signal });
 }
 
@@ -46,7 +49,10 @@ export function createCategory(input: CategoryInput): Promise<Category> {
 export function updateCategory(id: string, input: Partial<CategoryInput>): Promise<Category> {
   const body = { ...input };
   delete body.slug; // the slug is permanent once created
-  return apiRequest(`/api/v1/catalog/categories/${encodeURIComponent(id)}`, { method: "PATCH", json: body });
+  return apiRequest(`/api/v1/catalog/categories/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    json: body,
+  });
 }
 
 export function createProduct(payload: Record<string, unknown>): Promise<Product> {
@@ -54,19 +60,27 @@ export function createProduct(payload: Record<string, unknown>): Promise<Product
 }
 
 export function updateProduct(id: string, payload: Record<string, unknown>): Promise<Product> {
-  return apiRequest(`/api/v1/catalog/products/${encodeURIComponent(id)}`, { method: "PATCH", json: payload });
+  return apiRequest(`/api/v1/catalog/products/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    json: payload,
+  });
 }
 
 export function updatePrice(
   id: string,
   payload: { current_price: string; tax_rate: string; version: number },
 ): Promise<Product> {
-  return apiRequest(`/api/v1/catalog/products/${encodeURIComponent(id)}/price`, { method: "PATCH", json: payload });
+  return apiRequest(`/api/v1/catalog/products/${encodeURIComponent(id)}/price`, {
+    method: "PATCH",
+    json: payload,
+  });
 }
 
 export function setArchived(id: string, archived: boolean): Promise<Product> {
   const action = archived ? "archive" : "restore";
-  return apiRequest(`/api/v1/catalog/products/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+  return apiRequest(`/api/v1/catalog/products/${encodeURIComponent(id)}/${action}`, {
+    method: "POST",
+  });
 }
 
 export function priceHistory(id: string): Promise<PricePoint[]> {

@@ -150,6 +150,8 @@ class TicketTriageRead(OutputModel):
     urgency: str
     suggested_priority: str
     summary: str
+    #: Why this priority: the safety rule, the words found and the category's urgency.
+    priority_reason: str
     confidence: float
     symptoms: list[str]
     safety_terms: list[str]
@@ -209,3 +211,56 @@ class TicketDetail(TicketListItem):
     #: Hidden from customers.
     triage: TicketTriageRead | None
     actions: list[TicketAction]
+
+
+class GuidancePassage(OutputModel):
+    """A passage from an approved document (knowledge base), with its source."""
+
+    source_id: uuid.UUID
+    title: str
+    heading: str
+    version: str
+    content: str
+    #: Technician-only checks (never shown to customers or sales staff).
+    for_technicians: bool
+
+
+class TicketGuidance(OutputModel):
+    #: The complaint may be a safety hazard: only the safety notice and safety passages are
+    #: given to customers, never troubleshooting steps.
+    safety_first: bool
+    notice: str | None
+    passages: list[GuidancePassage]
+    note: str
+
+
+class PastTicket(OutputModel):
+    ticket_number: str
+    category: str
+    status: str
+    created_at: datetime
+    resolution_notes: str | None
+
+
+class TicketBrief(OutputModel):
+    """A technician-facing summary assembled from the records and approved documents
+    (no AI): what is wrong, with what, how urgent and why, what happened before, what to
+    check and what to be careful about."""
+
+    ticket_number: str
+    headline: str
+    problem: str
+    problem_source: str = Field(description="triage (AI or rules suggestion) or extract")
+    priority: str
+    priority_reason: str
+    safety_terms: list[str]
+    safety_note: str | None
+    product: str | None
+    serial_numbers: list[str]
+    installed_on: date | None
+    warranty: str
+    previous_tickets: list[PastTicket]
+    visits: list[str]
+    parts_used: list[str]
+    checks: list[GuidancePassage]
+    text: str

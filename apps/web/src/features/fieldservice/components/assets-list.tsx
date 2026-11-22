@@ -35,7 +35,10 @@ export function AssetsList() {
   if (!can(user, "asset:read")) {
     return (
       <>
-        <PageHeader title="Installed products" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Installed products" }]} />
+        <PageHeader
+          title="Installed products"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Installed products" }]}
+        />
         <AccessDenied description="Installed products are available to admins, sales executives and customers." />
       </>
     );
@@ -49,7 +52,10 @@ function AssetsListContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const query = useMemo(() => parseAssetQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const query = useMemo(
+    () => parseAssetQuery(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
   const assets = useAsync(() => assetsApi.list(query), [query]);
 
   const go = (next: AssetQuery) => {
@@ -87,8 +93,18 @@ function AssetsListContent() {
         </div>
       ),
     },
-    { id: "customer", header: "Customer", className: isCustomer ? "hidden" : undefined, cell: (a) => a.customer_name },
-    { id: "installed", header: "Installed", className: "hidden md:table-cell", cell: (a) => formatDate(a.installed_on) },
+    {
+      id: "customer",
+      header: "Customer",
+      className: isCustomer ? "hidden" : undefined,
+      cell: (a) => a.customer_name,
+    },
+    {
+      id: "installed",
+      header: "Installed",
+      className: "hidden md:table-cell",
+      cell: (a) => formatDate(a.installed_on),
+    },
     {
       id: "warranty",
       header: "Warranty",
@@ -122,13 +138,18 @@ function AssetsListContent() {
             ? "Products we installed for you, with their warranty and next maintenance date."
             : "Every product installed at a customer site, with serial numbers, warranties and maintenance."
         }
-        breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: isCustomer ? "My products" : "Installed products" }]}
+        breadcrumbs={[
+          { label: "Dashboard", href: "/app" },
+          { label: isCustomer ? "My products" : "Installed products" },
+        ]}
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SearchInput
           className="sm:col-span-2"
           label="Search installed products"
-          placeholder={isCustomer ? "Product or serial number…" : "Product, SKU, serial, customer or order…"}
+          placeholder={
+            isCustomer ? "Product or serial number…" : "Product, SKU, serial, customer or order…"
+          }
           value={search ?? query.q}
           onChange={setSearch}
         />

@@ -4,11 +4,14 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   AlarmClock,
+  Boxes,
   CalendarRange,
   Download,
+  FileText,
   HandCoins,
   IndianRupee,
   ReceiptText,
+  Star,
   Target,
   Timer,
   Trophy,
@@ -25,22 +28,34 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/features/session/roles";
 import { useSession } from "@/features/session/session-provider";
-import { formatDate, formatDateTime, formatMoney, formatNumber, todayInputValue } from "@/lib/format";
+import {
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  todayInputValue,
+} from "@/lib/format";
 import { useAsync } from "@/lib/use-async";
 import { useNow } from "@/lib/use-now";
+import { cn } from "@/lib/utils";
 
 import { reportsApi, type ReportOverview } from "../api";
 import {
   PRESETS,
   type PresetKey,
+  daysText,
   funnelData,
   hoursText,
-  isIsoDate,
+  MAX_REPORT_MONTHS,
   moneyData,
   monthlyCsv,
+  periodError,
+  quotationOutcomeData,
   rateText,
+  ratingText,
   readPeriod,
   shortMonth,
+  starData,
 } from "../query";
 
 export function ReportsPage() {
@@ -104,8 +119,8 @@ function ReportsContent() {
       {data ? (
         <p className="mb-6 text-xs text-muted-foreground">
           {formatDate(data.period.start)} to {formatDate(data.period.end)} · {data.period.months}{" "}
-          {data.period.months === 1 ? "month" : "months"} · figures marked <em>today</em> ignore the period ·
-          generated {formatDateTime(data.generated_at)}
+          {data.period.months === 1 ? "month" : "months"} · figures marked <em>today</em> ignore the
+          period · generated {formatDateTime(data.generated_at)}
         </p>
       ) : null}
       {report.status === "error" && !data ? (
@@ -115,9 +130,12 @@ function ReportsContent() {
       ) : (
         <div className="space-y-10">
           <SalesSection data={data} />
+          <QuotationsSection data={data} />
           <LeadsSection data={data} />
+          <InventorySection data={data} />
           <ServiceSection data={data} />
           <TechniciansSection data={data} />
+          <FeedbackSection data={data} />
           <RecommendationsSection data={data} />
           <ForecastSection data={data} />
         </div>
@@ -144,7 +162,8 @@ function PeriodPicker({
   const [custom, setCustom] = useState<{ from: string; to: string } | null>(null);
   const showCustom = custom !== null || preset === "custom";
   const range = custom ?? { from, to };
-  const valid = isIsoDate(range.from) && isIsoDate(range.to) && range.from <= range.to;
+  const problem = periodError(range.from, range.to);
+  const valid = problem === null;
   return (
     <section aria-label="Report period" className="mb-3 flex flex-wrap items-end gap-3">
       <div className="space-y-1.5">
@@ -201,11 +220,20 @@ function PeriodPicker({
               onChange={(e) => setCustom({ ...range, to: e.target.value })}
             />
           </div>
-          <Button type="submit" disabled={!valid} title={valid ? undefined : "Choose a start date on or before the end date"}>
+          <Button type="submit" disabled={!valid} aria-describedby="report-period-note">
             <CalendarRange aria-hidden className="size-4" />
             Apply
           </Button>
-          <p className="basis-full text-xs text-muted-foreground">Up to 24 calendar months.</p>
+          <p
+            id="report-period-note"
+            aria-live="polite"
+            className={cn(
+              "basis-full text-xs",
+              problem ? "font-medium text-danger" : "text-muted-foreground",
+            )}
+          >
+            {problem ?? `Up to ${MAX_REPORT_MONTHS} calendar months.`}
+          </p>
         </form>
       ) : null}
     </section>
@@ -214,7 +242,15 @@ function PeriodPicker({
 
 // ------------------------------------------------------------------------------ sections
 
-function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
   return (
     <section aria-label={title} className="space-y-4">
       <div>
@@ -226,7 +262,15 @@ function Section({ title, description, children }: { title: string; description:
   );
 }
 
-function Panel({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Panel({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-lg border bg-card p-5" aria-label={title}>
       <div className="mb-4">
@@ -246,13 +290,18 @@ function SalesSection({ data }: { data: ReportOverview | undefined }) {
     display: formatMoney(m.booked, { compact: true }),
   }));
   return (
-    <Section title="Sales" description="Orders placed in the period (not cancelled, incl. GST) and payments received in it.">
+    <Section
+      title="Sales"
+      description="Orders placed in the period (not cancelled, incl. GST) and payments received in it."
+    >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Booked"
           icon={IndianRupee}
           value={s ? formatMoney(s.booked, { compact: true }) : undefined}
-          detail={s ? `${formatNumber(s.orders)} orders · ${s.cancelled_orders} cancelled` : undefined}
+          detail={
+            s ? `${formatNumber(s.orders)} orders · ${s.cancelled_orders} cancelled` : undefined
+          }
           href="/app/orders?status=all"
           linkLabel="Orders"
         />
@@ -260,12 +309,22 @@ function SalesSection({ data }: { data: ReportOverview | undefined }) {
           label="Collected"
           icon={HandCoins}
           value={s ? formatMoney(s.collected, { compact: true }) : undefined}
-          detail={s ? `${formatNumber(s.payments)} payments (voided ones excluded)` : undefined}
+          detail={
+            s
+              ? `${formatNumber(s.payments)} payments · ${s.voided_payments} voided (${formatMoney(s.voided_value, { compact: true })})`
+              : undefined
+          }
         />
         <KpiCard
           label="Average order value"
           icon={ReceiptText}
-          value={s ? (s.average_order_value === null ? "—" : formatMoney(s.average_order_value, { compact: true })) : undefined}
+          value={
+            s
+              ? s.average_order_value === null
+                ? "—"
+                : formatMoney(s.average_order_value, { compact: true })
+              : undefined
+          }
           detail="Booked ÷ orders"
         />
         <KpiCard
@@ -279,7 +338,10 @@ function SalesSection({ data }: { data: ReportOverview | undefined }) {
         />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Booked per month" description="Order value by the month the order was placed (IST).">
+        <Panel
+          title="Booked per month"
+          description="Order value by the month the order was placed (IST)."
+        >
           {monthly && s ? (
             <>
               <ColumnChart title="Booked per month" data={monthly} valueHeader="Booked" />
@@ -291,27 +353,53 @@ function SalesSection({ data }: { data: ReportOverview | undefined }) {
         </Panel>
         <div className="space-y-6">
           <Panel title="By category" description="Line totals of orders placed in the period.">
-            {s ? <BarsOrEmpty title="Booked by category" data={moneyData(s.by_category)} valueHeader="Booked" /> : <ChartSkeleton />}
-          </Panel>
-          <Panel title="By salesperson" description="Credited to whoever prepared the accepted quotation.">
             {s ? (
-              <BarsOrEmpty title="Booked by salesperson" data={moneyData(s.by_salesperson)} valueHeader="Booked" />
+              <BarsOrEmpty
+                title="Booked by category"
+                data={moneyData(s.by_category)}
+                valueHeader="Booked"
+              />
+            ) : (
+              <ChartSkeleton />
+            )}
+          </Panel>
+          <Panel
+            title="By salesperson"
+            description="Credited to whoever prepared the accepted quotation."
+          >
+            {s ? (
+              <BarsOrEmpty
+                title="Booked by salesperson"
+                data={moneyData(s.by_salesperson)}
+                valueHeader="Booked"
+              />
             ) : (
               <ChartSkeleton />
             )}
           </Panel>
         </div>
       </div>
-      <Panel title="Top products" description="The five products with the highest order value in the period.">
-        {!s ? (
+      <Panel
+        title="Product performance"
+        description="The ten products with the highest order value in the period (cancelled orders excluded); share of the period's order lines; how many sent quotations included them."
+      >
+        {!data ? (
           <ChartSkeleton />
-        ) : s.top_products.length === 0 ? (
+        ) : data.products.length === 0 ? (
           <Empty text="No orders in this period." />
         ) : (
           <SimpleTable
-            caption="Top products"
-            head={["Product", "SKU", "Quantity", "Value"]}
-            rows={s.top_products.map((p) => [p.name, p.sku, p.quantity, formatMoney(p.amount)])}
+            caption="Product performance"
+            head={["Product", "Category", "Units", "Orders", "Value", "Share", "In quotations"]}
+            rows={data.products.map((p) => [
+              `${p.name} (${p.sku})`,
+              p.category,
+              p.quantity,
+              String(p.orders),
+              formatMoney(p.revenue),
+              rateText(p.revenue_share),
+              String(p.quoted),
+            ])}
           />
         )}
       </Panel>
@@ -322,12 +410,19 @@ function SalesSection({ data }: { data: ReportOverview | undefined }) {
 function MonthlySalesTable({ rows }: { rows: ReportOverview["sales"]["monthly"] }) {
   return (
     <details className="mt-4 text-sm">
-      <summary className="cursor-pointer text-xs font-medium text-primary">Show the numbers</summary>
+      <summary className="cursor-pointer text-xs font-medium text-primary">
+        Show the numbers
+      </summary>
       <div className="mt-2">
         <SimpleTable
           caption="Sales per month"
           head={["Month", "Orders", "Booked", "Collected"]}
-          rows={rows.map((m) => [m.label, formatNumber(m.orders), formatMoney(m.booked), formatMoney(m.collected)])}
+          rows={rows.map((m) => [
+            m.label,
+            formatNumber(m.orders),
+            formatMoney(m.booked),
+            formatMoney(m.collected),
+          ])}
         />
       </div>
     </details>
@@ -361,13 +456,19 @@ function LeadsSection({ data }: { data: ReportOverview | undefined }) {
         <KpiCard
           label="Time to win"
           icon={Timer}
-          value={l ? (l.average_days_to_win === null ? "—" : `${l.average_days_to_win} days`) : undefined}
+          value={
+            l ? (l.average_days_to_win === null ? "—" : `${l.average_days_to_win} days`) : undefined
+          }
           detail="Average, from enquiry to accepted quotation"
         />
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel title="Funnel" description="Quoted = a quotation was sent.">
-          {l ? <BarList title="Lead funnel" data={funnelData(l)} valueHeader="Leads" /> : <ChartSkeleton />}
+          {l ? (
+            <BarList title="Lead funnel" data={funnelData(l)} valueHeader="Leads" />
+          ) : (
+            <ChartSkeleton />
+          )}
         </Panel>
         <Panel title="By source" description="Where leads came from and how many were won.">
           {!l ? (
@@ -378,11 +479,19 @@ function LeadsSection({ data }: { data: ReportOverview | undefined }) {
             <SimpleTable
               caption="Leads by source"
               head={["Source", "Created", "Won", "Conversion"]}
-              rows={l.by_source.map((r) => [r.label, String(r.created), String(r.won), rateText(r.conversion_rate)])}
+              rows={l.by_source.map((r) => [
+                r.label,
+                String(r.created),
+                String(r.won),
+                rateText(r.conversion_rate),
+              ])}
             />
           )}
         </Panel>
-        <Panel title="Open pipeline (today)" description="Every open lead by stage, with estimated value.">
+        <Panel
+          title="Open pipeline (today)"
+          description="Every open lead by stage, with estimated value."
+        >
           {l ? (
             <BarList
               title="Open pipeline by stage"
@@ -404,10 +513,16 @@ function LeadsSection({ data }: { data: ReportOverview | undefined }) {
 
 function ServiceSection({ data }: { data: ReportOverview | undefined }) {
   const s = data?.service;
-  const monthly: Datum[] | undefined = s?.monthly.map((m) => ({ label: shortMonth(m.label), value: m.raised }));
+  const monthly: Datum[] | undefined = s?.monthly.map((m) => ({
+    label: shortMonth(m.label),
+    value: m.raised,
+  }));
   const finished = s ? s.sla_met + s.sla_missed : 0;
   return (
-    <Section title="Service" description="Tickets raised in the period. A ticket meets its SLA if it was resolved or closed by its deadline.">
+    <Section
+      title="Service"
+      description="Tickets raised in the period. A ticket meets its SLA if it was resolved or closed by its deadline."
+    >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Tickets raised"
@@ -444,7 +559,9 @@ function ServiceSection({ data }: { data: ReportOverview | undefined }) {
             <>
               <ColumnChart title="Tickets raised per month" data={monthly} valueHeader="Raised" />
               <details className="mt-4 text-sm">
-                <summary className="cursor-pointer text-xs font-medium text-primary">Show the numbers</summary>
+                <summary className="cursor-pointer text-xs font-medium text-primary">
+                  Show the numbers
+                </summary>
                 <div className="mt-2">
                   <SimpleTable
                     caption="Tickets per month"
@@ -471,7 +588,10 @@ function ServiceSection({ data }: { data: ReportOverview | undefined }) {
         </Panel>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="By priority" description="Resolution time and SLA for tickets raised in the period.">
+        <Panel
+          title="By priority"
+          description="Resolution time and SLA for tickets raised in the period."
+        >
           {s ? (
             <SimpleTable
               caption="Service level by priority"
@@ -488,10 +608,14 @@ function ServiceSection({ data }: { data: ReportOverview | undefined }) {
             <ChartSkeleton />
           )}
         </Panel>
-        <Panel title="Ticket triage" description="Suggested category and priority on each ticket (AI or rules).">
+        <Panel
+          title="Ticket triage"
+          description="Suggested category and priority on each ticket (AI or rules)."
+        >
           {s ? <TriageSummary triage={s.triage} /> : <ChartSkeleton />}
         </Panel>
       </div>
+      <OpenTicketsPanel data={data} />
     </Section>
   );
 }
@@ -501,7 +625,10 @@ function TriageSummary({ triage }: { triage: ReportOverview["service"]["triage"]
     ["Tickets with a suggestion", String(triage.triaged)],
     ["Suggested by the AI model", String(triage.by_ai)],
     ["Suggestion applied by an admin", String(triage.applied)],
-    ["Category now matches the suggestion", `${triage.agrees_with_final_category} (${rateText(triage.agreement_rate)})`],
+    [
+      "Category now matches the suggestion",
+      `${triage.agrees_with_final_category} (${rateText(triage.agreement_rate)})`,
+    ],
     ["Hazard words flagged", String(triage.hazards_flagged)],
   ];
   return (
@@ -515,8 +642,8 @@ function TriageSummary({ triage }: { triage: ReportOverview["service"]["triage"]
         ))}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">
-        Agreement shows how often staff ended up with the suggested category. It is not accuracy: a wrong suggestion
-        that nobody corrected also counts as agreement.
+        Agreement shows how often staff ended up with the suggested category. It is not accuracy: a
+        wrong suggestion that nobody corrected also counts as agreement.
       </p>
     </>
   );
@@ -525,7 +652,10 @@ function TriageSummary({ triage }: { triage: ReportOverview["service"]["triage"]
 function TechniciansSection({ data }: { data: ReportOverview | undefined }) {
   const rows = data?.technicians;
   return (
-    <Section title="Technicians" description="Visits scheduled in the period (cancelled visits excluded).">
+    <Section
+      title="Technicians"
+      description="Visits scheduled in the period (cancelled visits excluded)."
+    >
       <Panel title="Workload">
         {!rows ? (
           <ChartSkeleton />
@@ -534,7 +664,15 @@ function TechniciansSection({ data }: { data: ReportOverview | undefined }) {
         ) : (
           <SimpleTable
             caption="Technician workload"
-            head={["Technician", "Completed", "Needs revisit", "Upcoming", "Booked hours", "Revisit rate", "Open tickets (today)"]}
+            head={[
+              "Technician",
+              "Completed",
+              "Needs revisit",
+              "Upcoming",
+              "Booked hours",
+              "Revisit rate",
+              "Open tickets (today)",
+            ]}
             rows={rows.map((t) => [
               t.name,
               String(t.completed),
@@ -554,7 +692,10 @@ function TechniciansSection({ data }: { data: ReportOverview | undefined }) {
 function RecommendationsSection({ data }: { data: ReportOverview | undefined }) {
   const r = data?.recommendations;
   return (
-    <Section title="Recommendations" description="Use of the product recommendation wizard in the period.">
+    <Section
+      title="Recommendations"
+      description="Use of the recommendation wizard, and what was quoted from it, in the period."
+    >
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel title="Runs">
           {r ? (
@@ -565,6 +706,14 @@ function RecommendationsSection({ data }: { data: ReportOverview | undefined }) 
                   ["Quote requests", `${r.quote_requests} (${rateText(r.quote_request_rate)})`],
                   ["Leads from the wizard", String(r.leads_from_recommendations)],
                   ["…of which won", String(r.won_from_recommendations)],
+                  ["Quotations prepared from a recommendation", String(r.quotations_from_runs)],
+                  [
+                    "Quoted the first choice",
+                    `${r.quoted_first_choice} (${rateText(r.first_choice_rate)})`,
+                  ],
+                  ["Quoted one of the top three", String(r.quoted_top_three)],
+                  ["Quoted something not recommended", String(r.quoted_not_recommended)],
+                  ["…became orders", String(r.orders_from_runs)],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-3 py-2">
@@ -600,7 +749,10 @@ function RecommendationsSection({ data }: { data: ReportOverview | undefined }) 
 function ForecastSection({ data }: { data: ReportOverview | undefined }) {
   const f = data?.forecast;
   return (
-    <Section title="Sales forecast" description="Shown only when there is enough history to test it.">
+    <Section
+      title="Sales forecast"
+      description="Shown only when there is enough history to test it."
+    >
       <div className="rounded-lg border border-dashed bg-card p-5 text-sm">
         {f ? (
           <>
@@ -618,10 +770,246 @@ function ForecastSection({ data }: { data: ReportOverview | undefined }) {
   );
 }
 
+function QuotationsSection({ data }: { data: ReportOverview | undefined }) {
+  const q = data?.quotations;
+  return (
+    <Section
+      title="Quotations"
+      description="Quotations sent in the period, each offer counted once by its latest sent version (revised versions are left out)."
+    >
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Sent"
+          icon={FileText}
+          value={q ? formatNumber(q.sent) : undefined}
+          detail={q ? `Worth ${formatMoney(q.sent_value, { compact: true })}` : undefined}
+          href="/app/quotations"
+          linkLabel="Quotations"
+        />
+        <KpiCard
+          label="Conversion"
+          icon={Target}
+          value={q ? rateText(q.conversion_rate) : undefined}
+          detail={
+            q
+              ? `${q.accepted} accepted (${formatMoney(q.accepted_value, { compact: true })}) ÷ sent`
+              : undefined
+          }
+        />
+        <KpiCard
+          label="Won of decided"
+          icon={Trophy}
+          value={q ? rateText(q.win_rate_of_decided) : undefined}
+          detail="Accepted ÷ (accepted + rejected + expired)"
+        />
+        <KpiCard
+          label="Time to decision"
+          icon={Timer}
+          value={q ? daysText(q.average_days_to_decision) : undefined}
+          detail="Sent to accepted or rejected, on average"
+        />
+      </div>
+      <Panel title="Outcomes" description="Expired = past its validity date without a decision.">
+        {!q ? (
+          <ChartSkeleton />
+        ) : q.sent === 0 ? (
+          <Empty text="No quotations were sent in this period." />
+        ) : (
+          <BarList
+            title="Quotation outcomes"
+            data={quotationOutcomeData(q)}
+            valueHeader="Quotations"
+          />
+        )}
+      </Panel>
+    </Section>
+  );
+}
+
+function InventorySection({ data }: { data: ReportOverview | undefined }) {
+  const inv = data?.inventory;
+  return (
+    <Section
+      title="Inventory alerts (today)"
+      description="Stocked products that are out of stock or at or below their low-stock level, whatever the period."
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <KpiCard
+          label="Out of stock"
+          icon={Boxes}
+          tone={inv && inv.out_of_stock > 0 ? "attention" : "default"}
+          value={inv ? formatNumber(inv.out_of_stock) : undefined}
+          detail="Nothing available (on hand minus reserved)"
+          href="/app/inventory"
+          linkLabel="Inventory"
+        />
+        <KpiCard
+          label="Low stock"
+          icon={Boxes}
+          tone={inv && inv.low_stock > 0 ? "attention" : "default"}
+          value={inv ? formatNumber(inv.low_stock) : undefined}
+          detail="At or below the product's low-stock level"
+        />
+      </div>
+      <Panel title="Products to restock" description="Up to ten, least available first.">
+        {!inv ? (
+          <ChartSkeleton />
+        ) : inv.items.length === 0 ? (
+          <Empty text="No stock alerts." />
+        ) : (
+          <SimpleTable
+            caption="Products to restock"
+            head={["Product", "State", "Available", "Reserved", "Low-stock level"]}
+            rows={inv.items.map((i) => [
+              `${i.name} (${i.sku})`,
+              i.state === "out_of_stock" ? "Out of stock" : "Low stock",
+              String(i.available),
+              String(i.reserved),
+              String(i.threshold),
+            ])}
+          />
+        )}
+      </Panel>
+    </Section>
+  );
+}
+
+function OpenTicketsPanel({ data }: { data: ReportOverview | undefined }) {
+  const o = data?.open_tickets;
+  return (
+    <Panel
+      title="Open tickets (today)"
+      description="Every ticket not yet resolved or closed, whenever it was raised; overdue = past its resolution deadline."
+    >
+      {!o ? (
+        <ChartSkeleton />
+      ) : (
+        <>
+          <p className="mb-3 text-sm">
+            <span className="font-medium">{o.open} open</span> ·{" "}
+            <span className={o.overdue > 0 ? "font-medium text-warning" : ""}>
+              {o.overdue} overdue
+            </span>{" "}
+            · {o.unassigned} not assigned · oldest {daysText(o.oldest_open_days)}
+          </p>
+          <SimpleTable
+            caption="Open tickets by priority"
+            head={["Priority", "Open", "Overdue"]}
+            rows={o.by_priority.map((p) => [p.label, String(p.open), String(p.overdue)])}
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function FeedbackSection({ data }: { data: ReportOverview | undefined }) {
+  const f = data?.feedback;
+  return (
+    <Section
+      title="Customer feedback"
+      description="Ratings customers gave in the period for finished installations and service tickets (1 to 5 stars)."
+    >
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Average rating"
+          icon={Star}
+          value={f ? ratingText(f.average_rating) : undefined}
+          detail={f ? `${f.responses} ratings` : undefined}
+        />
+        <KpiCard
+          label="Response rate"
+          icon={Users}
+          value={f ? rateText(f.response_rate) : undefined}
+          detail={
+            f
+              ? `${f.rated_jobs} of ${f.finished_jobs} jobs finished in the period were rated`
+              : undefined
+          }
+        />
+        <KpiCard
+          label="Low ratings"
+          icon={AlarmClock}
+          tone={f && f.low_ratings > 0 ? "attention" : "default"}
+          value={f ? formatNumber(f.low_ratings) : undefined}
+          detail="1 or 2 stars: admins were notified to follow up"
+        />
+        <KpiCard
+          label="Ratings given"
+          icon={Star}
+          value={f ? formatNumber(f.responses) : undefined}
+          detail="In the period"
+        />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Ratings">
+          {!f ? (
+            <ChartSkeleton />
+          ) : f.responses === 0 ? (
+            <Empty text="No ratings in this period." />
+          ) : (
+            <BarList
+              title="Ratings by stars"
+              data={starData(f.distribution)}
+              valueHeader="Ratings"
+            />
+          )}
+        </Panel>
+        <Panel title="By technician" description="Who did the work that was rated.">
+          {!f ? (
+            <ChartSkeleton />
+          ) : f.by_technician.length === 0 ? (
+            <Empty text="No ratings in this period." />
+          ) : (
+            <SimpleTable
+              caption="Ratings by technician"
+              head={["Technician", "Ratings", "Average"]}
+              rows={f.by_technician.map((t) => [
+                t.name,
+                String(t.responses),
+                ratingText(t.average_rating),
+              ])}
+            />
+          )}
+        </Panel>
+      </div>
+      {f && f.recent_comments.length > 0 ? (
+        <Panel title="Latest comments">
+          <ul className="space-y-3 text-sm">
+            {f.recent_comments.map((c) => (
+              <li key={`${c.reference}-${c.created_at}`}>
+                <p className="font-medium">
+                  {c.rating} / 5 · {c.reference}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {formatDate(c.created_at)}
+                  </span>
+                </p>
+                <p className="text-muted-foreground">{c.comment}</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+    </Section>
+  );
+}
+
 // ------------------------------------------------------------------------------- pieces
 
-function BarsOrEmpty({ title, data, valueHeader }: { title: string; data: Datum[]; valueHeader: string }) {
-  return data.length === 0 ? <Empty text="Nothing in this period." /> : <BarList title={title} data={data} valueHeader={valueHeader} />;
+function BarsOrEmpty({
+  title,
+  data,
+  valueHeader,
+}: {
+  title: string;
+  data: Datum[];
+  valueHeader: string;
+}) {
+  return data.length === 0 ? (
+    <Empty text="Nothing in this period." />
+  ) : (
+    <BarList title={title} data={data} valueHeader={valueHeader} />
+  );
 }
 
 function Empty({ text }: { text: string }) {
@@ -632,7 +1020,15 @@ function ChartSkeleton() {
   return <Skeleton className="h-[180px] w-full" />;
 }
 
-function SimpleTable({ caption, head, rows }: { caption: string; head: string[]; rows: string[][] }) {
+function SimpleTable({
+  caption,
+  head,
+  rows,
+}: {
+  caption: string;
+  head: string[];
+  rows: string[][];
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">

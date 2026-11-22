@@ -24,9 +24,33 @@ import { keyFromLabel, toSchema, validateSchema, type SpecDraft } from "./schema
 
 const CATEGORY = "0192f7a0-0000-7000-8000-000000000001";
 const SCHEMA: SpecField[] = [
-  { key: "capacity_kw", label: "Capacity", type: "number", unit: "kW", options: null, required: true, filterable: true },
-  { key: "phase", label: "Phase", type: "select", unit: null, options: ["Single", "Three"], required: false, filterable: true },
-  { key: "hybrid", label: "Hybrid", type: "boolean", unit: null, options: null, required: false, filterable: true },
+  {
+    key: "capacity_kw",
+    label: "Capacity",
+    type: "number",
+    unit: "kW",
+    options: null,
+    required: true,
+    filterable: true,
+  },
+  {
+    key: "phase",
+    label: "Phase",
+    type: "select",
+    unit: null,
+    options: ["Single", "Three"],
+    required: false,
+    filterable: true,
+  },
+  {
+    key: "hybrid",
+    label: "Hybrid",
+    type: "boolean",
+    unit: null,
+    options: null,
+    required: false,
+    filterable: true,
+  },
 ];
 
 describe("product list query", () => {
@@ -51,7 +75,9 @@ describe("product list query", () => {
 
   it("ignores invalid or unsafe values", () => {
     const parsed = parseProductQuery(
-      new URLSearchParams("category_id=not-a-uuid&min_price=-5&sort=evil&status=x&page=-2&spec.capacity_kw.min=3&spec.Bad=1"),
+      new URLSearchParams(
+        "category_id=not-a-uuid&min_price=-5&sort=evil&status=x&page=-2&spec.capacity_kw.min=3&spec.Bad=1",
+      ),
     );
     expect(parsed.categoryId).toBeNull();
     expect(parsed.minPrice).toBe("");
@@ -112,16 +138,38 @@ describe("product form", () => {
   });
 
   it("needs both or neither of the maintenance interval and task", () => {
-    expect(validateProductForm({ ...valid, maintenanceMonths: "6", maintenanceTask: "Filter check" }, SCHEMA, "create")).toEqual({});
-    expect(Object.keys(validateProductForm({ ...valid, maintenanceMonths: "6" }, SCHEMA, "create"))).toEqual(["maintenance_task"]);
-    expect(Object.keys(validateProductForm({ ...valid, maintenanceTask: "Filter check" }, SCHEMA, "create"))).toEqual([
-      "maintenance_interval_months",
+    expect(
+      validateProductForm(
+        { ...valid, maintenanceMonths: "6", maintenanceTask: "Filter check" },
+        SCHEMA,
+        "create",
+      ),
+    ).toEqual({});
+    expect(
+      Object.keys(validateProductForm({ ...valid, maintenanceMonths: "6" }, SCHEMA, "create")),
+    ).toEqual(["maintenance_task"]);
+    expect(
+      Object.keys(
+        validateProductForm({ ...valid, maintenanceTask: "Filter check" }, SCHEMA, "create"),
+      ),
+    ).toEqual(["maintenance_interval_months"]);
+    expect(
+      Object.keys(
+        validateProductForm(
+          { ...valid, maintenanceMonths: "0", maintenanceTask: "x y z" },
+          SCHEMA,
+          "create",
+        ),
+      ),
+    ).toEqual(["maintenance_interval_months"]);
+    const payload = toCreatePayload(
+      { ...valid, maintenanceMonths: "6", maintenanceTask: " Filter check " },
+      SCHEMA,
+    );
+    expect([payload.maintenance_interval_months, payload.maintenance_task]).toEqual([
+      6,
+      "Filter check",
     ]);
-    expect(Object.keys(validateProductForm({ ...valid, maintenanceMonths: "0", maintenanceTask: "x y z" }, SCHEMA, "create"))).toEqual([
-      "maintenance_interval_months",
-    ]);
-    const payload = toCreatePayload({ ...valid, maintenanceMonths: "6", maintenanceTask: " Filter check " }, SCHEMA);
-    expect([payload.maintenance_interval_months, payload.maintenance_task]).toEqual([6, "Filter check"]);
     expect(toCreatePayload(valid, SCHEMA).maintenance_interval_months).toBeNull();
   });
 
@@ -131,7 +179,9 @@ describe("product form", () => {
   });
 
   it("converts attribute inputs to typed values", () => {
-    expect(specValues(SCHEMA, { capacity_kw: "5.5", phase: " Three ", hybrid: "true", extra: "x" })).toEqual({
+    expect(
+      specValues(SCHEMA, { capacity_kw: "5.5", phase: " Three ", hybrid: "true", extra: "x" }),
+    ).toEqual({
       capacity_kw: 5.5,
       phase: "Three",
       hybrid: true,
@@ -196,7 +246,15 @@ describe("category attributes", () => {
 
   it("converts drafts to the API shape", () => {
     expect(toSchema([draft({ type: "select", options: "A, B ,", unit: "kW" })])).toEqual([
-      { key: "capacity", label: "Capacity", type: "select", unit: null, options: ["A", "B"], required: false, filterable: true },
+      {
+        key: "capacity",
+        label: "Capacity",
+        type: "select",
+        unit: null,
+        options: ["A", "B"],
+        required: false,
+        filterable: true,
+      },
     ]);
     expect(toSchema([draft({ type: "text", unit: "cm" })])[0]?.unit).toBeNull();
     expect(keyFromLabel("Max input TDS (ppm)")).toBe("max_input_tds_ppm");

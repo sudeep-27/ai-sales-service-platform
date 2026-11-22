@@ -5,7 +5,7 @@
 import type { Datum } from "@/components/charts/charts";
 import { formatMoney } from "@/lib/format";
 
-import type { LeadsReport, PeriodQuery, ReportOverview } from "./api";
+import type { LeadsReport, PeriodQuery, QuotationsReport, ReportOverview } from "./api";
 
 export type PresetKey = "3m" | "6m" | "12m" | "24m" | "custom";
 
@@ -25,6 +25,21 @@ export function isIsoDate(value: string | null | undefined): value is string {
   const [y = 0, m = 0, d = 0] = value.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** Same limit as the server (reporting/periods.py MAX_MONTHS). */
+export const MAX_REPORT_MONTHS = 24;
+
+/** Why a custom period cannot be applied, or null when it can (the server checks again). */
+export function periodError(from: string, to: string): string | null {
+  if (!isIsoDate(from) || !isIsoDate(to)) return "Choose both a start and an end date.";
+  if (from > to) return "The start date must be on or before the end date.";
+  const [fy = 0, fm = 0] = from.split("-").map(Number);
+  const [ty = 0, tm = 0] = to.split("-").map(Number);
+  if (ty * 12 + tm - (fy * 12 + fm) + 1 > MAX_REPORT_MONTHS) {
+    return `Reports cover at most ${MAX_REPORT_MONTHS} calendar months; choose a shorter period.`;
+  }
+  return null;
 }
 
 /** First day of the month `months - 1` months before `today`'s month, to `today`. */
@@ -94,7 +109,14 @@ function csvCell(value: string | number): string {
 /** The monthly figures as CSV (amounts exactly as the server sent them). */
 export function monthlyCsv(report: ReportOverview): string {
   const tickets = new Map(report.service.monthly.map((m) => [m.month, m]));
-  const header = ["Month", "Orders", "Booked (INR)", "Collected (INR)", "Tickets raised", "Tickets resolved"];
+  const header = [
+    "Month",
+    "Orders",
+    "Booked (INR)",
+    "Collected (INR)",
+    "Tickets raised",
+    "Tickets resolved",
+  ];
   const rows = report.sales.monthly.map((m) => [
     m.month,
     m.orders,
@@ -104,4 +126,32 @@ export function monthlyCsv(report: ReportOverview): string {
     tickets.get(m.month)?.resolved ?? 0,
   ]);
   return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n") + "\n";
+}
+
+/** Quotation outcomes for a bar list (sent = accepted + rejected + expired + awaiting). */
+export function quotationOutcomeData(q: QuotationsReport): Datum[] {
+  return [
+    { label: "Accepted", value: q.accepted, tone: "success" },
+    { label: "Awaiting decision", value: q.awaiting_decision, tone: "primary" },
+    { label: "Rejected", value: q.rejected, tone: "danger" },
+    { label: "Expired", value: q.expired, tone: "muted" },
+  ];
+}
+
+/** Ratings from 5 stars down to 1 for a bar list. */
+export function starData(distribution: number[]): Datum[] {
+  return [5, 4, 3, 2, 1].map((star) => ({
+    label: `${star} ${star === 1 ? "star" : "stars"}`,
+    value: distribution[star - 1] ?? 0,
+    tone: star <= 2 ? "danger" : star === 3 ? "muted" : "success",
+  }));
+}
+
+export function ratingText(rating: number | null): string {
+  return rating === null ? "—" : `${rating.toFixed(1)} / 5`;
+}
+
+export function daysText(days: number | null): string {
+  if (days === null) return "—";
+  return days < 1 ? "under a day" : `${days.toFixed(1)} days`;
 }

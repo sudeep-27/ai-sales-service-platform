@@ -19,13 +19,16 @@ async def list_notifications(
     session: SessionDep,
     unread_only: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> NotificationList:
-    """The signed-in user's own notifications, newest first."""
-    items, unread = await service.list_for_user(
-        session, principal, unread_only=unread_only, limit=limit
+    """The signed-in user's own notifications, newest first, a page at a time."""
+    page = await service.list_for_user(
+        session, principal, unread_only=unread_only, limit=limit, offset=offset
     )
     return NotificationList(
-        items=[NotificationRead.model_validate(n) for n in items], unread_count=unread
+        items=[NotificationRead.model_validate(n) for n in page.items],
+        unread_count=page.unread,
+        total=page.total,
     )
 
 

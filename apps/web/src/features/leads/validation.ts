@@ -17,8 +17,7 @@ import {
 export type FieldErrors<K extends string> = Partial<Record<K, string>>;
 
 export type ValidationResult<T, K extends string> =
-  | { ok: true; value: T }
-  | { ok: false; errors: FieldErrors<K> };
+  { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
 
 const MONEY_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -82,14 +81,16 @@ export function validateLeadForm(
   const errors: FieldErrors<LeadFormField> = {};
 
   const customerName = values.customerName.trim();
-  if (customerName.length < 2) errors.customerName = "Enter the customer's name (at least 2 characters).";
+  if (customerName.length < 2)
+    errors.customerName = "Enter the customer's name (at least 2 characters).";
   else if (customerName.length > 80) errors.customerName = "Keep the name under 80 characters.";
 
   const phone = normalizeIndianMobile(values.phone);
   if (!phone) errors.phone = "Enter a 10-digit Indian mobile number, e.g. 98450 12345.";
 
   const email = trimmedOrNull(values.email);
-  if (email !== null && !EMAIL_PATTERN.test(email)) errors.email = "Enter a valid email address or leave it empty.";
+  if (email !== null && !EMAIL_PATTERN.test(email))
+    errors.email = "Enter a valid email address or leave it empty.";
 
   const city = values.city.trim();
   if (city.length < 2) errors.city = "Enter the city or town.";
@@ -211,8 +212,10 @@ export function validateActivity(
 
   let nextFollowUpAt: string | null = null;
   if (values.nextFollowUpDate !== "") {
-    if (!DATE_PATTERN.test(values.nextFollowUpDate)) errors.nextFollowUpDate = "Enter a valid date.";
-    else if (values.nextFollowUpDate < today) errors.nextFollowUpDate = "The follow-up date cannot be in the past.";
+    if (!DATE_PATTERN.test(values.nextFollowUpDate))
+      errors.nextFollowUpDate = "Enter a valid date.";
+    else if (values.nextFollowUpDate < today)
+      errors.nextFollowUpDate = "The follow-up date cannot be in the past.";
     else nextFollowUpAt = toIso(values.nextFollowUpDate);
   }
 

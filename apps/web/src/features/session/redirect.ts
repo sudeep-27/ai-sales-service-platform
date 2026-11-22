@@ -8,7 +8,8 @@ export function safeNextPath(next: string | null | undefined): string {
   if (!next) return DEFAULT_AFTER_LOGIN;
   // Must be an absolute path inside the app: "/app" or "/app/...", no scheme, no "//".
   if (!/^\/app(?:[/?#]|$)/.test(next)) return DEFAULT_AFTER_LOGIN;
-  if (next.includes("\\") || next.includes("//") || /[\u0000-\u001f]/.test(next)) return DEFAULT_AFTER_LOGIN;
+  if (next.includes("\\") || next.includes("//") || /[\u0000-\u001f]/.test(next))
+    return DEFAULT_AFTER_LOGIN;
   return next.slice(0, 500);
 }
 

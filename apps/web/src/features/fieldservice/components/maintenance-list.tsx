@@ -36,7 +36,10 @@ export function MaintenanceList() {
   if (!can(user, "appointment:write")) {
     return (
       <>
-        <PageHeader title="Maintenance" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Maintenance" }]} />
+        <PageHeader
+          title="Maintenance"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Maintenance" }]}
+        />
         <AccessDenied description="Maintenance planning is for admins and sales executives." />
       </>
     );
@@ -70,7 +73,10 @@ function MaintenanceContent() {
       header: "Product and customer",
       cell: (m) => (
         <div className="min-w-0">
-          <Link href={`/app/assets/${m.asset_id}`} className="font-medium hover:text-primary hover:underline">
+          <Link
+            href={`/app/assets/${m.asset_id}`}
+            className="font-medium hover:text-primary hover:underline"
+          >
             {m.product_name}
           </Link>
           <p className="text-xs text-muted-foreground">{m.customer_name}</p>
@@ -86,7 +92,10 @@ function MaintenanceContent() {
         m.appointment_id ? (
           <div className="space-y-1">
             <StatusBadge status={m.status} />
-            <Link href={`/app/jobs/${m.appointment_id}`} className="block text-xs hover:text-primary hover:underline">
+            <Link
+              href={`/app/jobs/${m.appointment_id}`}
+              className="block text-xs hover:text-primary hover:underline"
+            >
               {m.appointment_number} · {formatDateTime(m.scheduled_start)}
             </Link>
           </div>
@@ -213,7 +222,10 @@ function MaintenanceContent() {
           onClose={() => setBooking(null)}
           onSaved={() => {
             setBooking(null);
-            toast.success("Maintenance visit booked", "The customer and the technicians have been notified.");
+            toast.success(
+              "Maintenance visit booked",
+              "The customer and the technicians have been notified.",
+            );
             list.reload();
           }}
         />

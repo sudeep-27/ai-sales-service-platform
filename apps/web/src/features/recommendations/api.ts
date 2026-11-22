@@ -20,6 +20,8 @@ export interface Question {
   default: string | number | boolean | null;
   minimum: number | null;
   maximum: number | null;
+  /** The step of the guided form this question belongs to. */
+  section: string;
 }
 
 export interface Questionnaire {
@@ -51,17 +53,32 @@ export interface Factor {
   sentence: string;
 }
 
+export type Availability = "in_stock" | "made_to_order" | "out_of_stock";
+
+export interface Attribute {
+  key: string;
+  label: string;
+  value: string;
+}
+
 export interface RecommendedProduct {
   product_id: string;
   sku: string;
   name: string;
   rank: number;
+  /** Normalised ranking score 0-1 (weighted factors), not a probability. */
   total_score: number;
   /** Price when the recommendation was made (decimal string). */
   price: string;
+  installation_charge: string;
+  /** Price plus installation: what a budget is compared with. */
+  installed_price: string;
+  availability: Availability | null;
+  available_units: number | null;
   headline: string;
   factors: Factor[];
   warnings: string[];
+  attributes: Attribute[];
 }
 
 export interface ExcludedProduct {
@@ -69,7 +86,15 @@ export interface ExcludedProduct {
   sku: string;
   name: string;
   price: string;
+  installed_price: string;
+  availability: Availability | null;
   reasons: string[];
+}
+
+export interface Weight {
+  key: string;
+  label: string;
+  weight: number;
 }
 
 export interface RunListItem {
@@ -97,7 +122,36 @@ export interface RunDetail extends RunListItem {
   nearest: ExcludedProduct[];
   engine_version: string;
   ruleset_version: string;
+  weights: Weight[];
+  config_source: "default" | "organisation";
+  score_note: string;
   actions: RunAction[];
+}
+
+export interface FactorSetting {
+  key: string;
+  label: string;
+  weight: number;
+  default_weight: number;
+}
+
+export interface CategorySettings {
+  category: RecommendationCategory;
+  label: string;
+  factors: FactorSetting[];
+  customised: boolean;
+}
+
+export interface RecommenderSettings {
+  categories: CategorySettings[];
+  exclude_out_of_stock: boolean;
+  default_exclude_out_of_stock: boolean;
+  ruleset_version: string;
+}
+
+export interface RecommenderSettingsUpdate {
+  weights: Partial<Record<RecommendationCategory, Record<string, number>>>;
+  exclude_out_of_stock: boolean;
 }
 
 export interface RunInput {
@@ -133,5 +187,11 @@ export const recommendationsApi = {
   list: (query: RunListQuery = {}) =>
     apiRequest<OffsetPage<RunListItem>>(`${BASE}/runs?${runListParams(query).toString()}`),
   requestQuote: (id: string, notes: string | null) =>
-    apiRequest<RunDetail>(`${runUrl(id)}/request-quote`, { method: "POST", json: notes ? { notes } : {} }),
+    apiRequest<RunDetail>(`${runUrl(id)}/request-quote`, {
+      method: "POST",
+      json: notes ? { notes } : {},
+    }),
+  settings: () => apiRequest<RecommenderSettings>(`${BASE}/settings`),
+  saveSettings: (input: RecommenderSettingsUpdate) =>
+    apiRequest<RecommenderSettings>(`${BASE}/settings`, { method: "PUT", json: input }),
 };

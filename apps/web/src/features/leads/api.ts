@@ -61,7 +61,13 @@ export interface ApiLeadDetail extends ApiLead {
     occurred_at: string;
     actor_name: string | null;
   }[];
-  quotations: { id: string; quotation_number: string; status: string; grand_total: string; created_at: string }[];
+  quotations: {
+    id: string;
+    quotation_number: string;
+    status: string;
+    grand_total: string;
+    created_at: string;
+  }[];
   converted_order_number: string | null;
 }
 
@@ -205,14 +211,16 @@ const BASE = "/api/v1/leads";
 const one = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
 
 export const leadsApi = {
-  list: (query: LeadQuery) => apiRequest<OffsetPage<ApiLead>>(`${BASE}?${toListParams(query).toString()}`),
+  list: (query: LeadQuery) =>
+    apiRequest<OffsetPage<ApiLead>>(`${BASE}?${toListParams(query).toString()}`),
   get: (id: string) => apiRequest<ApiLeadDetail>(one(id)),
   summary: () => apiRequest<LeadSummary>(`${BASE}/summary`),
   assignees: () =>
-    apiRequest<{ id: string; name: string; role: string }[]>(`${BASE}/assignees`).then((rows): SalesRep[] =>
-      rows.map((r) => ({ id: r.id, name: r.name })),
+    apiRequest<{ id: string; name: string; role: string }[]>(`${BASE}/assignees`).then(
+      (rows): SalesRep[] => rows.map((r) => ({ id: r.id, name: r.name })),
     ),
-  create: (input: NewLeadInput) => apiRequest<ApiLeadDetail>(BASE, { method: "POST", json: toCreateBody(input) }),
+  create: (input: NewLeadInput) =>
+    apiRequest<ApiLeadDetail>(BASE, { method: "POST", json: toCreateBody(input) }),
   changeStatus: (id: string, input: StatusChangeInput) =>
     apiRequest<ApiLeadDetail>(`${one(id)}/status`, {
       method: "POST",

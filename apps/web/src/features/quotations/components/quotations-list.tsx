@@ -41,7 +41,10 @@ export function QuotationsList() {
   if (!can(user, "quotation:read")) {
     return (
       <>
-        <PageHeader title="Quotations" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Quotations" }]} />
+        <PageHeader
+          title="Quotations"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Quotations" }]}
+        />
         <AccessDenied description="Quotations are available to admins, sales executives and customers." />
       </>
     );
@@ -56,7 +59,10 @@ function QuotationsListContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const query = useMemo(() => parseQuotationQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const query = useMemo(
+    () => parseQuotationQuery(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
   const quotations = useAsync(() => quotationsApi.list(query), [query]);
 
   const go = (next: QuotationQuery) => {
@@ -103,12 +109,20 @@ function QuotationsListContent() {
       className: isCustomer ? "hidden" : undefined,
       cell: (q) => q.customer_name,
     },
-    { id: "status", header: "Status", cell: (q) => <StatusBadge status={displayStatus(q.status, q.is_expired)} /> },
+    {
+      id: "status",
+      header: "Status",
+      cell: (q) => <StatusBadge status={displayStatus(q.status, q.is_expired)} />,
+    },
     {
       id: "valid",
       header: "Valid until",
       className: "hidden md:table-cell",
-      cell: (q) => <span className={q.is_expired ? "text-muted-foreground line-through" : undefined}>{formatDate(q.valid_until)}</span>,
+      cell: (q) => (
+        <span className={q.is_expired ? "text-muted-foreground line-through" : undefined}>
+          {formatDate(q.valid_until)}
+        </span>
+      ),
     },
     {
       id: "owner",
@@ -116,8 +130,18 @@ function QuotationsListContent() {
       className: user.role === "admin" ? "hidden lg:table-cell" : "hidden",
       cell: (q) => q.created_by_name ?? "—",
     },
-    { id: "created", header: "Created", className: "hidden lg:table-cell", cell: (q) => formatDate(q.created_at) },
-    { id: "total", header: "Total (incl. tax)", align: "right", cell: (q) => <span className="tabular">{formatMoney(q.grand_total)}</span> },
+    {
+      id: "created",
+      header: "Created",
+      className: "hidden lg:table-cell",
+      cell: (q) => formatDate(q.created_at),
+    },
+    {
+      id: "total",
+      header: "Total (incl. tax)",
+      align: "right",
+      cell: (q) => <span className="tabular">{formatMoney(q.grand_total)}</span>,
+    },
   ];
 
   return (
@@ -170,7 +194,11 @@ function QuotationsListContent() {
           <Label htmlFor="quote-sort" className="sr-only">
             Sort by
           </Label>
-          <Select id="quote-sort" value={query.sort} onChange={(e) => update({ sort: e.target.value as QuotationSort })}>
+          <Select
+            id="quote-sort"
+            value={query.sort}
+            onChange={(e) => update({ sort: e.target.value as QuotationSort })}
+          >
             {Object.entries(SORT_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}

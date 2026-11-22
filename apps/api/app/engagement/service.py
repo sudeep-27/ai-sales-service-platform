@@ -97,27 +97,48 @@ def enqueue_email(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class NotificationPage:
+    items: list[Notification]
+    #: the user's unread notifications (for the bell), whatever the filter
+    unread: int
+    #: notifications matching the filter
+    total: int
+
+
 async def list_for_user(
-    session: AsyncSession, principal: Principal, *, unread_only: bool, limit: int
-) -> tuple[list[Notification], int]:
+    session: AsyncSession,
+    principal: Principal,
+    *,
+    unread_only: bool,
+    limit: int,
+    offset: int = 0,
+) -> NotificationPage:
+    mine = Notification.user_id == principal.user_id
+    unread_filter = Notification.read_at.is_(None)
+    filters = [mine, unread_filter] if unread_only else [mine]
     async with session.begin():
         query = (
             select(Notification)
-            .where(Notification.user_id == principal.user_id)
+            .where(*filters)
             .order_by(Notification.created_at.desc(), Notification.id.desc())
             .limit(limit)
+            .offset(offset)
         )
-        if unread_only:
-            query = query.where(Notification.read_at.is_(None))
         items = list((await session.execute(query)).scalars())
         unread = (
             await session.execute(
-                select(func.count())
-                .select_from(Notification)
-                .where(Notification.user_id == principal.user_id, Notification.read_at.is_(None))
+                select(func.count()).select_from(Notification).where(mine, unread_filter)
             )
         ).scalar_one()
-    return items, unread
+        total = (
+            unread
+            if unread_only
+            else (
+                await session.execute(select(func.count()).select_from(Notification).where(mine))
+            ).scalar_one()
+        )
+    return NotificationPage(items=items, unread=unread, total=total)
 
 
 async def mark_read(

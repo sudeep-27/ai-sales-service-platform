@@ -24,6 +24,8 @@ class QuotationLineIn(InputModel):
 class QuotationCreate(InputModel):
     customer_id: uuid.UUID
     lead_id: uuid.UUID | None = None
+    #: The recommendation run this quotation is prepared from (outcome tracking, Prompt 6).
+    recommendation_run_id: uuid.UUID | None = None
     valid_until: date | None = None
     notes: Annotated[str, StringConstraints(max_length=2000)] | None = None
     items: list[QuotationLineIn] = Field(min_length=1, max_length=50)
@@ -68,6 +70,7 @@ class QuotationRead(OutputModel):
     parent_quotation_id: uuid.UUID | None
     customer_id: uuid.UUID
     lead_id: uuid.UUID | None
+    recommendation_run_id: uuid.UUID | None
     status: str
     valid_until: date
     currency: str

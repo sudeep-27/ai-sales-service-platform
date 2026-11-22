@@ -47,13 +47,16 @@ export function validateSchema(drafts: SpecDraft[]): Record<string, string> {
   const seen = new Set<string>();
   drafts.forEach((d, i) => {
     if (!d.label.trim()) errors[`${i}.label`] = "Enter a label.";
-    if (!KEY.test(d.key)) errors[`${i}.key`] = "Lowercase letters, digits and _; start with a letter.";
+    if (!KEY.test(d.key))
+      errors[`${i}.key`] = "Lowercase letters, digits and _; start with a letter.";
     else if (seen.has(d.key)) errors[`${i}.key`] = "Each key must be unique.";
     seen.add(d.key);
     if (d.type === "select") {
       const options = parseOptions(d.options);
-      if (options.length === 0) errors[`${i}.options`] = "List at least one option, separated by commas.";
-      else if (new Set(options).size !== options.length) errors[`${i}.options`] = "Options must be unique.";
+      if (options.length === 0)
+        errors[`${i}.options`] = "List at least one option, separated by commas.";
+      else if (new Set(options).size !== options.length)
+        errors[`${i}.options`] = "Options must be unique.";
     }
     // A unit typed before switching away from "number" is hidden and dropped by toSchema().
   });

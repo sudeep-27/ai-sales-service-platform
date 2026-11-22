@@ -40,7 +40,13 @@ export const CUSTOMER_STATUS_FILTERS: readonly QuotationStatusFilter[] = [
   "rejected",
 ];
 
-export const QUOTATION_SORTS = ["-created_at", "created_at", "-grand_total", "grand_total", "valid_until"] as const;
+export const QUOTATION_SORTS = [
+  "-created_at",
+  "created_at",
+  "-grand_total",
+  "grand_total",
+  "valid_until",
+] as const;
 export type QuotationSort = (typeof QUOTATION_SORTS)[number];
 
 export const SORT_LABELS: Record<QuotationSort, string> = {

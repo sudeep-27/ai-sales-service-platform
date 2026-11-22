@@ -30,7 +30,9 @@ describe("post-login redirect", () => {
 
   it("builds the login link", () => {
     expect(loginUrl("/app")).toBe("/login");
-    expect(loginUrl("/app/inventory?status=low")).toBe("/login?next=%2Fapp%2Finventory%3Fstatus%3Dlow");
+    expect(loginUrl("/app/inventory?status=low")).toBe(
+      "/login?next=%2Fapp%2Finventory%3Fstatus%3Dlow",
+    );
   });
 });
 
@@ -40,16 +42,32 @@ describe("login form", () => {
       email: "Enter your email address.",
       password: "Enter your password.",
     });
-    expect(validateLogin({ email: "not-an-email", password: "x" })).toEqual({ email: "Enter a valid email address." });
+    expect(validateLogin({ email: "not-an-email", password: "x" })).toEqual({
+      email: "Enter a valid email address.",
+    });
     expect(validateLogin({ email: " a@b.co ", password: "x" })).toEqual({});
   });
 
   it("uses one message for bad credentials", () => {
     const problem = (status: number, code: string, detail: string | null = null) =>
-      new ApiError({ type: "about:blank", title: "t", status, code, detail, errors: [], request_id: null });
-    expect(loginErrorMessage(problem(401, "INVALID_CREDENTIALS"))).toBe("Incorrect email or password.");
-    expect(loginErrorMessage(problem(429, "HTTP_429", "Try again in 15 minutes."))).toBe("Try again in 15 minutes.");
-    expect(loginErrorMessage(problem(503, "SERVICE_UNAVAILABLE"))).toBe("The server had a problem. Please try again in a moment.");
+      new ApiError({
+        type: "about:blank",
+        title: "t",
+        status,
+        code,
+        detail,
+        errors: [],
+        request_id: null,
+      });
+    expect(loginErrorMessage(problem(401, "INVALID_CREDENTIALS"))).toBe(
+      "Incorrect email or password.",
+    );
+    expect(loginErrorMessage(problem(429, "HTTP_429", "Try again in 15 minutes."))).toBe(
+      "Try again in 15 minutes.",
+    );
+    expect(loginErrorMessage(problem(503, "SERVICE_UNAVAILABLE"))).toBe(
+      "The server had a problem. Please try again in a moment.",
+    );
   });
 });
 

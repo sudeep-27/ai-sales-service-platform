@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/domain/status-badge";
 import { useToast } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { JobFeedbackCard } from "@/features/feedback/components/feedback-cards";
 import { useSession } from "@/features/session/session-provider";
 import { formatWindow } from "@/lib/format";
 import { useAsync } from "@/lib/use-async";
@@ -53,7 +54,9 @@ export function OrderInstallationCard({
       </div>
       {data === undefined ? (
         installation.status === "error" ? (
-          <p className="px-5 py-4 text-sm text-danger">Could not load the installation. {installation.error?.message}</p>
+          <p className="px-5 py-4 text-sm text-danger">
+            Could not load the installation. {installation.error?.message}
+          </p>
         ) : (
           <div className="p-5">
             <Skeleton className="h-12" />
@@ -70,24 +73,45 @@ export function OrderInstallationCard({
           ) : (
             <ul className="divide-y">
               {data.visits.map((v) => (
-                <li key={v.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm">
+                <li
+                  key={v.id}
+                  className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-sm"
+                >
                   <div className="min-w-0 space-y-0.5">
-                    <p className="font-medium">{formatWindow(v.scheduled_start, v.scheduled_end)}</p>
+                    <p className="font-medium">
+                      {formatWindow(v.scheduled_start, v.scheduled_end)}
+                    </p>
                     <p className="text-xs text-muted-foreground">
-                      <Link href={`/app/jobs/${v.id}`} className="font-mono hover:text-primary hover:underline">
+                      <Link
+                        href={`/app/jobs/${v.id}`}
+                        className="font-mono hover:text-primary hover:underline"
+                      >
                         {v.appointment_number}
                       </Link>
-                      {v.technicians.length > 0 ? ` · ${v.technicians.map((t) => t.full_name).join(", ")}` : ""}
+                      {v.technicians.length > 0
+                        ? ` · ${v.technicians.map((t) => t.full_name).join(", ")}`
+                        : ""}
                     </p>
-                    {!isCustomer ? <p className="text-xs text-muted-foreground">{v.site_address}</p> : null}
+                    {!isCustomer ? (
+                      <p className="text-xs text-muted-foreground">{v.site_address}</p>
+                    ) : null}
                   </div>
                   <StatusBadge status={v.status} />
                 </li>
               ))}
             </ul>
           )}
+          {data.visits
+            .filter((v) => v.type === "installation" && v.status === "completed")
+            .map((v) => (
+              <div key={`feedback-${v.id}`} className="border-t p-3">
+                <JobFeedbackCard subjectType="installation" subjectId={v.id} finished />
+              </div>
+            ))}
           {!data.can_schedule && data.schedule_blocked_reason && data.visits.length === 0 ? (
-            <p className="border-t px-5 py-3 text-xs text-muted-foreground">{data.schedule_blocked_reason}</p>
+            <p className="border-t px-5 py-3 text-xs text-muted-foreground">
+              {data.schedule_blocked_reason}
+            </p>
           ) : null}
         </>
       )}
@@ -97,12 +121,24 @@ export function OrderInstallationCard({
           mode="book"
           title={`Book the installation for ${orderNumber}`}
           address="required"
-          defaults={{ siteAddress: data.default_site_address, contactPhone: data.default_contact_phone }}
-          submit={(input) => visitsApi.schedule({ ...input, order_id: orderId, site_address: input.site_address ?? "" })}
+          defaults={{
+            siteAddress: data.default_site_address,
+            contactPhone: data.default_contact_phone,
+          }}
+          submit={(input) =>
+            visitsApi.schedule({
+              ...input,
+              order_id: orderId,
+              site_address: input.site_address ?? "",
+            })
+          }
           onClose={() => setBooking(false)}
           onSaved={() => {
             setBooking(false);
-            toast.success("Installation visit booked", "The customer and the technicians have been notified.");
+            toast.success(
+              "Installation visit booked",
+              "The customer and the technicians have been notified.",
+            );
             onChanged();
           }}
         />

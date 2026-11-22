@@ -37,6 +37,8 @@ export interface SalesReport {
   cancelled_value: string;
   outstanding: string;
   orders_with_balance: number;
+  voided_payments: number;
+  voided_value: string;
   monthly: MonthSales[];
   by_category: AmountRow[];
   by_salesperson: AmountRow[];
@@ -143,6 +145,86 @@ export interface RecommendationsReport {
   by_category: CategoryRuns[];
   leads_from_recommendations: number;
   won_from_recommendations: number;
+  /** Quotations prepared from a recommendation, and where the quoted product ranked. */
+  quotations_from_runs: number;
+  quoted_first_choice: number;
+  quoted_top_three: number;
+  quoted_not_recommended: number;
+  orders_from_runs: number;
+  first_choice_rate: number | null;
+}
+
+export interface QuotationsReport {
+  sent: number;
+  sent_value: string;
+  accepted: number;
+  accepted_value: string;
+  rejected: number;
+  expired: number;
+  awaiting_decision: number;
+  conversion_rate: number | null;
+  win_rate_of_decided: number | null;
+  average_days_to_decision: number | null;
+}
+
+export interface ProductPerformanceRow {
+  product_id: string;
+  sku: string;
+  name: string;
+  category: string;
+  quantity: string;
+  orders: number;
+  revenue: string;
+  revenue_share: number | null;
+  quoted: number;
+}
+
+export interface InventoryAlertRow {
+  product_id: string;
+  sku: string;
+  name: string;
+  available: number;
+  reserved: number;
+  threshold: number;
+  state: "out_of_stock" | "low_stock";
+}
+
+export interface InventoryAlerts {
+  out_of_stock: number;
+  low_stock: number;
+  items: InventoryAlertRow[];
+}
+
+export interface OpenTicketsReport {
+  open: number;
+  overdue: number;
+  unassigned: number;
+  oldest_open_days: number | null;
+  by_priority: { priority: string; label: string; open: number; overdue: number }[];
+}
+
+export interface FeedbackReport {
+  responses: number;
+  average_rating: number | null;
+  /** Count per star, 1 to 5. */
+  distribution: number[];
+  low_ratings: number;
+  finished_jobs: number;
+  rated_jobs: number;
+  response_rate: number | null;
+  by_technician: {
+    technician_id: string | null;
+    name: string;
+    responses: number;
+    average_rating: number | null;
+  }[];
+  recent_comments: {
+    subject_type: string;
+    reference: string;
+    rating: number;
+    comment: string;
+    created_at: string;
+  }[];
 }
 
 export interface ForecastReport {
@@ -160,6 +242,11 @@ export interface ReportOverview {
   service: ServiceReport;
   technicians: TechnicianRow[];
   recommendations: RecommendationsReport;
+  quotations: QuotationsReport;
+  products: ProductPerformanceRow[];
+  inventory: InventoryAlerts;
+  open_tickets: OpenTicketsReport;
+  feedback: FeedbackReport;
   forecast: ForecastReport;
 }
 

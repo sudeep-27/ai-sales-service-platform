@@ -38,7 +38,10 @@ export function LeadsList() {
   if (!can(user, "lead:read")) {
     return (
       <>
-        <PageHeader title="Leads" breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Leads" }]} />
+        <PageHeader
+          title="Leads"
+          breadcrumbs={[{ label: "Dashboard", href: "/app" }, { label: "Leads" }]}
+        />
         <AccessDenied description="Leads are available to admins and sales executives." />
       </>
     );
@@ -53,7 +56,10 @@ function LeadsListContent() {
   const pathname = usePathname();
   const now = useNow();
   const searchParams = useSearchParams();
-  const query = useMemo(() => parseLeadQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const query = useMemo(
+    () => parseLeadQuery(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
 
   const reps = useAsync(() => repository.reps(), []);
   const categories = useAsync(() => repository.categories(), []);
@@ -103,7 +109,12 @@ function LeadsListContent() {
       className: "hidden md:table-cell",
       cell: ({ lead }) => lead.categoryName ?? "—",
     },
-    { id: "status", header: "Status", sortKey: "status", cell: ({ lead }) => <StatusBadge status={lead.status} /> },
+    {
+      id: "status",
+      header: "Status",
+      sortKey: "status",
+      cell: ({ lead }) => <StatusBadge status={lead.status} />,
+    },
     {
       id: "score",
       header: "Score",
@@ -133,7 +144,9 @@ function LeadsListContent() {
       sortKey: "nextFollowUpAt",
       cell: ({ lead }) =>
         lead.nextFollowUpAt ? (
-          <span className={cn("whitespace-nowrap", isOverdue(lead, now) && "font-medium text-danger")}>
+          <span
+            className={cn("whitespace-nowrap", isOverdue(lead, now) && "font-medium text-danger")}
+          >
             {isOverdue(lead, now) ? "Overdue · " : ""}
             {formatRelativeDays(lead.nextFollowUpAt, now)}
           </span>
@@ -172,7 +185,12 @@ function LeadsListContent() {
           onChange={setDraft}
         />
         <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
-          <Select aria-label="Filter by status" value={query.status} onChange={(e) => update({ status: e.target.value as LeadQuery["status"] })} className="sm:w-40">
+          <Select
+            aria-label="Filter by status"
+            value={query.status}
+            onChange={(e) => update({ status: e.target.value as LeadQuery["status"] })}
+            className="sm:w-40"
+          >
             <option value="open">Open leads</option>
             <option value="all">All statuses</option>
             {LEAD_STATUSES.map((s) => (
@@ -181,7 +199,12 @@ function LeadsListContent() {
               </option>
             ))}
           </Select>
-          <Select aria-label="Filter by interest" value={query.category} onChange={(e) => update({ category: e.target.value })} className="sm:w-40">
+          <Select
+            aria-label="Filter by interest"
+            value={query.category}
+            onChange={(e) => update({ category: e.target.value })}
+            className="sm:w-40"
+          >
             <option value="all">All interests</option>
             {categories.data?.map((c) => (
               <option key={c.slug} value={c.slug}>
@@ -189,7 +212,12 @@ function LeadsListContent() {
               </option>
             ))}
           </Select>
-          <Select aria-label="Filter by owner" value={query.owner} onChange={(e) => update({ owner: e.target.value })} className="sm:w-44">
+          <Select
+            aria-label="Filter by owner"
+            value={query.owner}
+            onChange={(e) => update({ owner: e.target.value })}
+            className="sm:w-44"
+          >
             <option value="all">All owners</option>
             <option value="me">My leads</option>
             <option value="unassigned">Unassigned</option>
@@ -202,7 +230,10 @@ function LeadsListContent() {
               ))}
           </Select>
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={query.overdueOnly} onChange={(e) => update({ overdueOnly: e.target.checked })} />
+            <Checkbox
+              checked={query.overdueOnly}
+              onChange={(e) => update({ overdueOnly: e.target.checked })}
+            />
             Overdue only
           </label>
         </div>
@@ -222,7 +253,9 @@ function LeadsListContent() {
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {leads.status === "success" && leads.data ? `${formatNumber(leads.data.total)} leads found` : ""}
+        {leads.status === "success" && leads.data
+          ? `${formatNumber(leads.data.total)} leads found`
+          : ""}
       </p>
 
       <DataTable
@@ -241,7 +274,11 @@ function LeadsListContent() {
               title="No leads match these filters"
               description="Try a different search or clear the filters."
               action={
-                <Button variant="outline" size="sm" onClick={() => router.replace(pathname, { scroll: false })}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.replace(pathname, { scroll: false })}
+                >
                   Clear filters
                 </Button>
               }

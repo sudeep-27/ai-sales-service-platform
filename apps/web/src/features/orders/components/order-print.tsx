@@ -64,7 +64,9 @@ function Statement({ order: o }: { order: OrderDetail }) {
         </header>
 
         <section className="border-b py-6">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Customer</p>
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Customer
+          </p>
           <p className="mt-1 font-medium">{o.customer.full_name}</p>
           {o.customer.company_name ? <p>{o.customer.company_name}</p> : null}
           {o.customer.phone ? <p>{o.customer.phone}</p> : null}
@@ -74,10 +76,18 @@ function Statement({ order: o }: { order: OrderDetail }) {
         <table className="mt-6 w-full">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-2 pr-2 font-medium">#</th>
-              <th scope="col" className="py-2 pr-2 font-medium">Description</th>
-              <th scope="col" className="py-2 pr-2 text-right font-medium">Qty</th>
-              <th scope="col" className="py-2 text-right font-medium">Amount (incl. GST)</th>
+              <th scope="col" className="py-2 pr-2 font-medium">
+                #
+              </th>
+              <th scope="col" className="py-2 pr-2 font-medium">
+                Description
+              </th>
+              <th scope="col" className="py-2 pr-2 text-right font-medium">
+                Qty
+              </th>
+              <th scope="col" className="py-2 text-right font-medium">
+                Amount (incl. GST)
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -86,10 +96,12 @@ function Statement({ order: o }: { order: OrderDetail }) {
                 <td className="py-2 pr-2">{item.line_no}</td>
                 <td className="py-2 pr-2">
                   {item.description_snapshot}
-                  <span className="block font-mono text-xs text-muted-foreground">{item.sku_snapshot}</span>
+                  <span className="block font-mono text-xs text-muted-foreground">
+                    {item.sku_snapshot}
+                  </span>
                 </td>
-                <td className="py-2 pr-2 text-right tabular">{Number(item.quantity).toString()}</td>
-                <td className="py-2 text-right tabular">{formatMoney(item.line_total, EXACT)}</td>
+                <td className="tabular py-2 pr-2 text-right">{Number(item.quantity).toString()}</td>
+                <td className="tabular py-2 text-right">{formatMoney(item.line_total, EXACT)}</td>
               </tr>
             ))}
           </tbody>
@@ -111,7 +123,9 @@ function Statement({ order: o }: { order: OrderDetail }) {
         </dl>
 
         <section className="mt-8">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Payments received</p>
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Payments received
+          </p>
           {received.length === 0 ? (
             <p className="mt-1">None yet.</p>
           ) : (
@@ -125,7 +139,7 @@ function Statement({ order: o }: { order: OrderDetail }) {
                       {PAYMENT_METHOD_LABELS[p.method]}
                       {p.reference ? ` · ${p.reference}` : ""}
                     </td>
-                    <td className="py-1.5 text-right tabular">{formatMoney(p.amount, EXACT)}</td>
+                    <td className="tabular py-1.5 text-right">{formatMoney(p.amount, EXACT)}</td>
                   </tr>
                 ))}
               </tbody>

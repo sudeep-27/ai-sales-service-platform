@@ -21,3 +21,17 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 \
             detect --source /repo --redact --verbose
+
+  secret-scan:
+    # The same check developers run before pushing (standard library only, no install).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Scan files and history
+        working-directory: apps/api
+        run: python -m app.scripts.secret_scan --history

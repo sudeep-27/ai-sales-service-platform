@@ -41,14 +41,18 @@ function form(overrides: Partial<ScheduleFormValues> = {}): ScheduleFormValues {
 
 describe("jobs list query", () => {
   it("parses the URL and ignores junk", () => {
-    expect(parseJobsQuery(new URLSearchParams(`view=history&technician=${TECH}&page=3&q=JB-1`))).toEqual({
+    expect(
+      parseJobsQuery(new URLSearchParams(`view=history&technician=${TECH}&page=3&q=JB-1`)),
+    ).toEqual({
       ...DEFAULT_JOBS_QUERY,
       view: "history",
       technician: TECH,
       page: 3,
       q: "JB-1",
     });
-    expect(parseJobsQuery(new URLSearchParams("view=later&technician=bob&page=-1"))).toEqual(DEFAULT_JOBS_QUERY);
+    expect(parseJobsQuery(new URLSearchParams("view=later&technician=bob&page=-1"))).toEqual(
+      DEFAULT_JOBS_QUERY,
+    );
     expect(serializeJobsQuery(DEFAULT_JOBS_QUERY)).toBe("");
     expect(hasActiveJobFilters(DEFAULT_JOBS_QUERY)).toBe(false);
     expect(hasActiveJobFilters({ ...DEFAULT_JOBS_QUERY, view: "today" })).toBe(true);
@@ -63,7 +67,9 @@ describe("jobs list query", () => {
     expect(params("all")).toMatchObject({ status: "all", dir: "desc" });
     expect(params("open").from).toBeUndefined();
     expect(
-      Object.fromEntries(toVisitApiParams({ ...DEFAULT_JOBS_QUERY, technician: TECH, q: " Ravi " }, today)),
+      Object.fromEntries(
+        toVisitApiParams({ ...DEFAULT_JOBS_QUERY, technician: TECH, q: " Ravi " }, today),
+      ),
     ).toMatchObject({ technician_id: TECH, q: "Ravi", page: "1", page_size: "20" });
   });
 });
@@ -95,15 +101,30 @@ describe("booking form", () => {
 
   it("explains what is missing or wrong", () => {
     const errors = validateSchedule(
-      form({ date: "", technicianIds: [], siteAddress: "x", contactPhone: "12345", durationMinutes: 7 }),
+      form({
+        date: "",
+        technicianIds: [],
+        siteAddress: "x",
+        contactPhone: "12345",
+        durationMinutes: 7,
+      }),
       now,
       "book",
     );
-    expect(Object.keys(errors).sort()).toEqual(["contactPhone", "date", "durationMinutes", "siteAddress", "technicianIds"]);
-    expect(validateSchedule(form({ date: "2026-10-23", time: "09:00" }), now, "book").time).toMatch(/future/);
-    expect(validateSchedule(form({ technicianIds: ["a", "b", "c", "d", "e", "f"] }), now, "book").technicianIds).toMatch(
-      /At most 5/,
+    expect(Object.keys(errors).sort()).toEqual([
+      "contactPhone",
+      "date",
+      "durationMinutes",
+      "siteAddress",
+      "technicianIds",
+    ]);
+    expect(validateSchedule(form({ date: "2026-10-23", time: "09:00" }), now, "book").time).toMatch(
+      /future/,
     );
+    expect(
+      validateSchedule(form({ technicianIds: ["a", "b", "c", "d", "e", "f"] }), now, "book")
+        .technicianIds,
+    ).toMatch(/At most 5/);
   });
 
   it("does not ask for the address when rescheduling", () => {
@@ -113,7 +134,9 @@ describe("booking form", () => {
   it("lets service and maintenance visits use the product's address", () => {
     const optional = { addressRequired: false };
     expect(validateSchedule(form({ siteAddress: "" }), now, "book", optional)).toEqual({});
-    expect(validateSchedule(form({ siteAddress: "abc" }), now, "book", optional).siteAddress).toMatch(/address/);
+    expect(
+      validateSchedule(form({ siteAddress: "abc" }), now, "book", optional).siteAddress,
+    ).toMatch(/address/);
     expect(validateSchedule(form({ siteAddress: "" }), now, "book").siteAddress).toMatch(/address/);
   });
 });
@@ -132,16 +155,32 @@ describe("completion", () => {
   });
 
   it("needs every step ticked and no more serials than units", () => {
-    const ok = completionProblems(labels, { Installed: true, Tested: true }, lines, { 1: "INV-1", 3: "P-1\nP-2" });
+    const ok = completionProblems(labels, { Installed: true, Tested: true }, lines, {
+      1: "INV-1",
+      3: "P-1\nP-2",
+    });
     expect(hasCompletionProblems(ok)).toBe(false);
-    const bad = completionProblems(labels, { Installed: true }, lines, { 1: "INV-1, INV-2", 3: "p-1\nP-1", 2: "x, y" });
+    const bad = completionProblems(labels, { Installed: true }, lines, {
+      1: "INV-1, INV-2",
+      3: "p-1\nP-1",
+      2: "x, y",
+    });
     expect(bad.checklist).toMatch(/Tick every step/);
     expect(Object.keys(bad.serials)).toEqual(["1", "3"]); // line 2 is not a stock item
     expect(hasCompletionProblems(bad)).toBe(true);
   });
 
   it("sends the checklist, trimmed notes and only lines with serials", () => {
-    expect(toCompletionInput(4, labels, { Installed: true, Tested: true }, lines, { 1: "INV-1", 2: "ignored" }, "  ")).toEqual({
+    expect(
+      toCompletionInput(
+        4,
+        labels,
+        { Installed: true, Tested: true },
+        lines,
+        { 1: "INV-1", 2: "ignored" },
+        "  ",
+      ),
+    ).toEqual({
       version: 4,
       checklist: [
         { label: "Installed", done: true },

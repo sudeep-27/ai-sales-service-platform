@@ -7,11 +7,19 @@ const fieldBase =
   "w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-danger/20";
 
 function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
-  return <input type={type} data-slot="input" className={cn(fieldBase, "h-9", className)} {...props} />;
+  return (
+    <input type={type} data-slot="input" className={cn(fieldBase, "h-9", className)} {...props} />
+  );
 }
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
-  return <textarea data-slot="textarea" className={cn(fieldBase, "min-h-20 py-2", className)} {...props} />;
+  return (
+    <textarea
+      data-slot="textarea"
+      className={cn(fieldBase, "min-h-20 py-2", className)}
+      {...props}
+    />
+  );
 }
 
 /** Native <select>: fully accessible and mobile-friendly, styled to match inputs. */
@@ -38,7 +46,10 @@ function Checkbox({ className, ...props }: Omit<React.ComponentProps<"input">, "
     <input
       type="checkbox"
       data-slot="checkbox"
-      className={cn("size-4 rounded border-input accent-primary focus-visible:outline-2 focus-visible:outline-ring", className)}
+      className={cn(
+        "size-4 rounded border-input accent-primary focus-visible:outline-2 focus-visible:outline-ring",
+        className,
+      )}
       {...props}
     />
   );

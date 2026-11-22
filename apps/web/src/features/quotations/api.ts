@@ -77,6 +77,7 @@ export interface QuotationDetail {
   parent_quotation_id: string | null;
   customer_id: string;
   lead_id: string | null;
+  recommendation_run_id: string | null;
   status: QuotationStatus;
   valid_until: string;
   currency: string;
@@ -148,6 +149,8 @@ export interface LineInput {
 export interface QuotationCreateInput {
   customer_id: string;
   lead_id: string | null;
+  /** The recommendation this quotation is prepared from (to measure recommendations). */
+  recommendation_run_id?: string | null;
   valid_until: string | null;
   notes: string | null;
   items: LineInput[];
@@ -195,12 +198,15 @@ export const quotationsApi = {
   get: (id: string) => apiRequest<QuotationDetail>(one(id)),
   preview: (items: LineInput[], signal?: AbortSignal) =>
     apiRequest<QuotationPreview>(`${BASE}/preview`, { method: "POST", json: { items }, signal }),
-  create: (input: QuotationCreateInput) => apiRequest<QuotationDetail>(BASE, { method: "POST", json: input }),
+  create: (input: QuotationCreateInput) =>
+    apiRequest<QuotationDetail>(BASE, { method: "POST", json: input }),
   update: (id: string, input: QuotationUpdateInput) =>
     apiRequest<QuotationDetail>(one(id), { method: "PATCH", json: input }),
-  submitForApproval: (id: string) => apiRequest<QuotationDetail>(action(id, "submit-approval"), { method: "POST" }),
+  submitForApproval: (id: string) =>
+    apiRequest<QuotationDetail>(action(id, "submit-approval"), { method: "POST" }),
   approve: (id: string) => apiRequest<QuotationDetail>(action(id, "approve"), { method: "POST" }),
-  returnToDraft: (id: string) => apiRequest<QuotationDetail>(action(id, "return-to-draft"), { method: "POST" }),
+  returnToDraft: (id: string) =>
+    apiRequest<QuotationDetail>(action(id, "return-to-draft"), { method: "POST" }),
   send: (id: string) => apiRequest<QuotationDetail>(action(id, "send"), { method: "POST" }),
   revise: (id: string) => apiRequest<QuotationDetail>(action(id, "revise"), { method: "POST" }),
   reject: (id: string, reason: string) =>
@@ -208,6 +214,7 @@ export const quotationsApi = {
   accept: (id: string) => apiRequest<CreatedOrder>(action(id, "accept"), { method: "POST" }),
   searchCustomers: (q: string) =>
     apiRequest<CustomerOption[]>(`/api/v1/customers?${new URLSearchParams({ q }).toString()}`),
-  getCustomer: (id: string) => apiRequest<CustomerOption>(`/api/v1/customers/${encodeURIComponent(id)}`),
+  getCustomer: (id: string) =>
+    apiRequest<CustomerOption>(`/api/v1/customers/${encodeURIComponent(id)}`),
   getLead: (id: string) => apiRequest<LeadForQuotation>(`/api/v1/leads/${encodeURIComponent(id)}`),
 };

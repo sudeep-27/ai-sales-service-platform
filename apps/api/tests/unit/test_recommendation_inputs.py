@@ -8,7 +8,7 @@ from decimal import Decimal
 import pytest
 
 from app.ai.recommender.engine import CctvNeeds, PurifierNeeds, SolarNeeds
-from app.ai.recommender.inputs import INPUT_MODELS, QUESTIONNAIRES, parse_inputs
+from app.ai.recommender.inputs import INPUT_MODELS, QUESTIONNAIRES, SECTIONS, parse_inputs
 from app.core.errors import BusinessRuleError
 
 
@@ -32,6 +32,22 @@ def test_valid_answers_become_engine_needs() -> None:
     water, _ = parse_inputs("purifier", {"water_source": "borewell", "household_size": 4})
     assert isinstance(water, PurifierNeeds)
     assert water.tds_ppm is None
+    roof, _ = parse_inputs(
+        "solar",
+        {
+            "supply_phase": "single",
+            "monthly_units_kwh": 300,
+            "roof_type": "metal_sheet",
+            "shading": "partial",
+        },
+    )
+    assert isinstance(roof, SolarNeeds)
+    assert (roof.roof_type, roof.shading) == ("metal_sheet", "partial")
+    counted, _ = parse_inputs(
+        "cctv", {"premises_type": "office", "area_sqft": 3000, "entry_points": 3, "cameras": 8}
+    )
+    assert isinstance(counted, CctvNeeds)
+    assert counted.cameras == 8
 
 
 def test_solar_needs_units_or_a_bill() -> None:
@@ -55,6 +71,21 @@ def test_solar_needs_units_or_a_bill() -> None:
             "solar",
             {"supply_phase": "single", "monthly_units_kwh": 300, "budget_inr": "10"},
             "inputs.budget_inr",
+        ),
+        (
+            "solar",
+            {"supply_phase": "single", "monthly_units_kwh": 300, "roof_type": "thatch"},
+            "inputs.roof_type",
+        ),
+        (
+            "solar",
+            {"supply_phase": "single", "monthly_units_kwh": 300, "shading": "dark"},
+            "inputs.shading",
+        ),
+        (
+            "cctv",
+            {"premises_type": "home", "area_sqft": 900, "entry_points": 1, "cameras": 0},
+            "inputs.cameras",
         ),
         ("cctv", {"premises_type": "home", "area_sqft": 900}, "inputs.entry_points"),
         (
@@ -107,3 +138,12 @@ def test_the_form_matches_the_model(category: str) -> None:
             assert info.default == question.default, question.key
     for group in questionnaire.one_of:
         assert set(group) <= set(keys)
+
+
+@pytest.mark.parametrize("category", sorted(QUESTIONNAIRES))
+def test_every_question_is_in_exactly_one_step(category: str) -> None:
+    keys = [q.key for q in QUESTIONNAIRES[category].questions]
+    in_steps = [key for _, step in SECTIONS[category] for key in step]
+    assert sorted(in_steps) == sorted(keys)
+    titles = [title for title, _ in SECTIONS[category]]
+    assert all(q.section in titles for q in QUESTIONNAIRES[category].questions)

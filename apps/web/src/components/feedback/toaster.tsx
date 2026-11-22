@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -82,7 +90,9 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
       <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", className)} />
       <div className="min-w-0 flex-1">
         <p className="font-medium">{toast.title}</p>
-        {toast.description ? <p className="mt-0.5 text-muted-foreground">{toast.description}</p> : null}
+        {toast.description ? (
+          <p className="mt-0.5 text-muted-foreground">{toast.description}</p>
+        ) : null}
       </div>
       <button
         type="button"

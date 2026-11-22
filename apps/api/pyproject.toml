@@ -91,6 +91,10 @@ markers = [
 [tool.coverage.run]
 source = ["app"]
 branch = true
+# SQLAlchemy's asyncio layer runs each query through a greenlet switch; without this the
+# tracer loses its place after the first `await session.execute(...)` and reports most of
+# every service as unexecuted (measured 79.5 % with dozens of tests per service).
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 show_missing = true
@@ -122,6 +126,9 @@ forbidden_modules = [
     "app.audit",
     "app.ai",
     "app.jobs",
+    "app.knowledge",
+    "app.assistant",
+    "app.feedback",
 ]
 
 [[tool.importlinter.contracts]]

@@ -32,6 +32,7 @@ class QuestionOut(OutputModel):
     default: Any
     minimum: float | None
     maximum: float | None
+    section: str = Field(description="The step of the guided form this question belongs to.")
 
 
 class QuestionnaireOut(OutputModel):
@@ -86,16 +87,43 @@ class FactorOut(OutputModel):
     sentence: str
 
 
+class AttributeOut(OutputModel):
+    key: str
+    label: str
+    value: str
+
+
+class WeightOut(OutputModel):
+    key: str
+    label: str
+    weight: float
+
+
+#: Shown with every result: what the match score is, and what it is not.
+SCORE_NOTE = (
+    "The match score is a ranking score from our published rules: each factor is scored "
+    "0-1 and weighted, and the weights add up to 100%. It compares products for your answers; "
+    "it is not a probability that you will like or buy a product."
+)
+
+
 class RecommendedProduct(OutputModel):
     product_id: uuid.UUID
     sku: str
     name: str
     rank: int
-    total_score: float = Field(ge=0, le=1)
+    total_score: float = Field(
+        ge=0, le=1, description="Normalised ranking score (weighted factors), not a probability."
+    )
     price: Money = Field(description="Price when the recommendation was made.")
+    installation_charge: Money
+    installed_price: Money
+    availability: str | None = Field(description="in_stock, made_to_order or out_of_stock")
+    available_units: int | None
     headline: str
     factors: list[FactorOut]
     warnings: list[str]
+    attributes: list[AttributeOut]
 
 
 class ExcludedProduct(OutputModel):
@@ -103,6 +131,8 @@ class ExcludedProduct(OutputModel):
     sku: str
     name: str
     price: Money
+    installed_price: Money
+    availability: str | None
     reasons: list[str]
 
 
@@ -132,4 +162,39 @@ class RunDetail(RunListItem):
     nearest: list[ExcludedProduct]
     engine_version: str
     ruleset_version: str
+    weights: list[WeightOut]
+    config_source: str = Field(description="default or organisation")
+    score_note: str = SCORE_NOTE
     actions: list[RunAction]
+
+
+# ---------------------------------------------------------------- scoring settings
+
+
+class FactorSetting(OutputModel):
+    key: str
+    label: str
+    weight: float
+    default_weight: float
+
+
+class CategorySettings(OutputModel):
+    category: str
+    label: str
+    factors: list[FactorSetting]
+    customised: bool
+
+
+class RecommenderSettings(OutputModel):
+    categories: list[CategorySettings]
+    exclude_out_of_stock: bool
+    default_exclude_out_of_stock: bool
+    ruleset_version: str
+
+
+class RecommenderSettingsUpdate(InputModel):
+    """Weights per category (each factor 0-1, adding up to 1) and whether out-of-stock
+    products are left out. Categories not sent keep their current weights."""
+
+    weights: dict[str, dict[str, float]] = Field(default_factory=dict)
+    exclude_out_of_stock: bool

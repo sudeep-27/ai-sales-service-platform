@@ -35,6 +35,7 @@ export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
 export const LEAD_SOURCES = [
   "website",
   "recommendation",
+  "assistant",
   "phone",
   "walk_in",
   "referral",
@@ -45,6 +46,7 @@ export type LeadSource = (typeof LEAD_SOURCES)[number];
 export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   website: "Website",
   recommendation: "Recommendation",
+  assistant: "Assistant",
   phone: "Phone",
   walk_in: "Walk-in",
   referral: "Referral",
@@ -54,12 +56,7 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
 export const ACTIVITY_TYPES = ["call", "visit", "whatsapp", "email", "note"] as const;
 export type ManualActivityType = (typeof ACTIVITY_TYPES)[number];
 export type ActivityType =
-  | ManualActivityType
-  | "status_change"
-  | "assignment"
-  | "created"
-  | "quotation"
-  | "conversion";
+  ManualActivityType | "status_change" | "assignment" | "created" | "quotation" | "conversion";
 
 export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   call: "Call",
@@ -75,7 +72,12 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
 };
 
 /** Activities that count as two-way contact with the customer. */
-export const CONTACT_ACTIVITY_TYPES: readonly ActivityType[] = ["call", "visit", "whatsapp", "email"];
+export const CONTACT_ACTIVITY_TYPES: readonly ActivityType[] = [
+  "call",
+  "visit",
+  "whatsapp",
+  "email",
+];
 
 export interface SalesRep {
   id: string;

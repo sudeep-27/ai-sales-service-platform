@@ -9,6 +9,7 @@ import { KpiCard } from "@/components/data/kpi-card";
 import { EmptyState, ErrorState } from "@/components/feedback/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PendingFeedbackCard } from "@/features/feedback/components/feedback-cards";
 import { TechnicianJobsCard } from "@/features/fieldservice/components/technician-today";
 import { LowStockCard } from "@/features/inventory/components/low-stock-card";
 import type { LeadBrief, LeadSummary } from "@/features/leads/api";
@@ -18,7 +19,13 @@ import { LEAD_STATUS_LABELS } from "@/features/leads/types";
 import { ROLE_LABELS, can } from "@/features/session/roles";
 import { useSession } from "@/features/session/session-provider";
 import { MyTicketsCard } from "@/features/support/components/my-tickets-card";
-import { formatDate, formatMoney, formatNumber, formatPercent, formatRelativeDays } from "@/lib/format";
+import {
+  formatDate,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  formatRelativeDays,
+} from "@/lib/format";
 import { useAsync } from "@/lib/use-async";
 import { useNow } from "@/lib/use-now";
 
@@ -27,12 +34,16 @@ export function Dashboard() {
   if (!can(user, "dashboard:sales")) {
     return (
       <>
-        <PageHeader title={`Welcome, ${user.name.split(" ")[0]}`} description={`${ROLE_LABELS[user.role]} workspace`} />
+        <PageHeader
+          title={`Welcome, ${user.name.split(" ")[0]}`}
+          description={`${ROLE_LABELS[user.role]} workspace`}
+        />
         {can(user, "inventory:read") ? (
           <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <LowStockCard />
           </div>
         ) : null}
+        {user.role === "customer" ? <PendingFeedbackCard /> : null}
         {user.role === "technician" ? (
           <div className="grid gap-6 xl:grid-cols-2">
             <TechnicianJobsCard />
@@ -81,7 +92,11 @@ function SalesDashboard() {
     <>
       <PageHeader
         title={mine ? "My pipeline" : "Sales overview"}
-        description={mine ? "Your open leads, follow-ups and results." : "Team pipeline, follow-up discipline and results."}
+        description={
+          mine
+            ? "Your open leads, follow-ups and results."
+            : "Team pipeline, follow-up discipline and results."
+        }
         actions={
           <Button asChild variant="outline">
             <Link href="/app/leads">View all leads</Link>
@@ -123,7 +138,9 @@ function DashboardBody({ data }: { data: LeadSummary | undefined }) {
           label="Open pipeline"
           icon={IndianRupee}
           value={data ? formatMoney(data.open_pipeline, { compact: true }) : undefined}
-          detail={data ? `${formatNumber(data.open_count)} open leads (estimated value)` : undefined}
+          detail={
+            data ? `${formatNumber(data.open_count)} open leads (estimated value)` : undefined
+          }
           href="/app/leads"
         />
         <KpiCard
@@ -146,17 +163,37 @@ function DashboardBody({ data }: { data: LeadSummary | undefined }) {
         <KpiCard
           label="Win rate (90 days)"
           icon={Trophy}
-          value={data ? (data.win_rate_90d === null ? "—" : formatPercent(Number(data.win_rate_90d))) : undefined}
+          value={
+            data
+              ? data.win_rate_90d === null
+                ? "—"
+                : formatPercent(Number(data.win_rate_90d))
+              : undefined
+          }
           detail={data ? `${data.won_90d} won of ${closed} closed` : undefined}
         />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Open leads by stage" description="Where open opportunities are sitting right now.">
-          {stageData ? <BarList title="Open leads by stage" data={stageData} valueHeader="Leads" /> : <ChartSkeleton />}
+        <Panel
+          title="Open leads by stage"
+          description="Where open opportunities are sitting right now."
+        >
+          {stageData ? (
+            <BarList title="Open leads by stage" data={stageData} valueHeader="Leads" />
+          ) : (
+            <ChartSkeleton />
+          )}
         </Panel>
-        <Panel title="New leads per week" description="Enquiries created in each of the last 8 weeks.">
-          {weekly ? <ColumnChart title="New leads per week" data={weekly} valueHeader="New leads" /> : <ChartSkeleton />}
+        <Panel
+          title="New leads per week"
+          description="Enquiries created in each of the last 8 weeks."
+        >
+          {weekly ? (
+            <ColumnChart title="New leads per week" data={weekly} valueHeader="New leads" />
+          ) : (
+            <ChartSkeleton />
+          )}
         </Panel>
       </div>
 
@@ -165,12 +202,16 @@ function DashboardBody({ data }: { data: LeadSummary | undefined }) {
           {!data ? (
             <ListSkeleton />
           ) : data.overdue.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No overdue follow-ups. Nicely done.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No overdue follow-ups. Nicely done.
+            </p>
           ) : (
             <LeadList
               leads={data.overdue}
               right={(lead) => (
-                <span className="text-xs font-medium text-danger">{formatRelativeDays(lead.next_follow_up_at, now)}</span>
+                <span className="text-xs font-medium text-danger">
+                  {formatRelativeDays(lead.next_follow_up_at, now)}
+                </span>
               )}
             />
           )}
@@ -181,7 +222,10 @@ function DashboardBody({ data }: { data: LeadSummary | undefined }) {
           ) : data.top.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">No open leads yet.</p>
           ) : (
-            <LeadList leads={data.top} right={(lead) => <LeadScoreBadge score={lead.score} band={lead.band} />} />
+            <LeadList
+              leads={data.top}
+              right={(lead) => <LeadScoreBadge score={lead.score} band={lead.band} />}
+            />
           )}
         </Panel>
       </div>
@@ -195,7 +239,15 @@ function DashboardBody({ data }: { data: LeadSummary | undefined }) {
   );
 }
 
-function Panel({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+function Panel({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-lg border bg-card p-5" aria-label={title}>
       <div className="mb-4">
@@ -207,17 +259,27 @@ function Panel({ title, description, children }: { title: string; description: s
   );
 }
 
-function LeadList({ leads, right }: { leads: LeadBrief[]; right: (lead: LeadBrief) => React.ReactNode }) {
+function LeadList({
+  leads,
+  right,
+}: {
+  leads: LeadBrief[];
+  right: (lead: LeadBrief) => React.ReactNode;
+}) {
   return (
     <ul className="divide-y">
       {leads.map((lead) => (
         <li key={lead.id} className="flex items-center justify-between gap-3 py-2.5">
           <div className="min-w-0">
-            <Link href={`/app/leads/${lead.id}`} className="truncate text-sm font-medium hover:text-primary hover:underline">
+            <Link
+              href={`/app/leads/${lead.id}`}
+              className="truncate text-sm font-medium hover:text-primary hover:underline"
+            >
               {lead.customer_name}
             </Link>
             <p className="text-xs text-muted-foreground">
-              {LEAD_STATUS_LABELS[lead.status]} · {lead.city ?? "—"} · {formatMoney(lead.estimated_value, { compact: true })}
+              {LEAD_STATUS_LABELS[lead.status]} · {lead.city ?? "—"} ·{" "}
+              {formatMoney(lead.estimated_value, { compact: true })}
             </p>
           </div>
           {right(lead)}
@@ -234,27 +296,50 @@ function TeamTable({ rows }: { rows: NonNullable<LeadSummary["team"]> }) {
         <caption className="sr-only">Team workload and results</caption>
         <thead className="border-b text-left text-xs text-muted-foreground">
           <tr>
-            <th scope="col" className="py-2 font-medium">Salesperson</th>
-            <th scope="col" className="py-2 text-right font-medium">Open</th>
-            <th scope="col" className="py-2 text-right font-medium">Overdue</th>
-            <th scope="col" className="py-2 text-right font-medium">Open pipeline</th>
-            <th scope="col" className="py-2 text-right font-medium">Won (90d)</th>
-            <th scope="col" className="py-2 text-right font-medium">Won order value</th>
+            <th scope="col" className="py-2 font-medium">
+              Salesperson
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              Open
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              Overdue
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              Open pipeline
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              Won (90d)
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              Won order value
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.user_id ?? "unassigned"} className="border-b last:border-0">
               <th scope="row" className="py-2.5 text-left font-medium">
-                <Link href={`/app/leads?owner=${row.user_id ?? "unassigned"}`} className="hover:text-primary hover:underline">
+                <Link
+                  href={`/app/leads?owner=${row.user_id ?? "unassigned"}`}
+                  className="hover:text-primary hover:underline"
+                >
                   {row.name}
                 </Link>
               </th>
               <td className="tabular py-2.5 text-right">{row.open}</td>
-              <td className={`tabular py-2.5 text-right ${row.overdue > 0 ? "font-medium text-danger" : ""}`}>{row.overdue}</td>
-              <td className="tabular py-2.5 text-right">{formatMoney(row.pipeline, { compact: true })}</td>
+              <td
+                className={`tabular py-2.5 text-right ${row.overdue > 0 ? "font-medium text-danger" : ""}`}
+              >
+                {row.overdue}
+              </td>
+              <td className="tabular py-2.5 text-right">
+                {formatMoney(row.pipeline, { compact: true })}
+              </td>
               <td className="tabular py-2.5 text-right">{row.won_90d}</td>
-              <td className="tabular py-2.5 text-right">{formatMoney(row.won_value_90d, { compact: true })}</td>
+              <td className="tabular py-2.5 text-right">
+                {formatMoney(row.won_value_90d, { compact: true })}
+              </td>
             </tr>
           ))}
         </tbody>

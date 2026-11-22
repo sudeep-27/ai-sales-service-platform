@@ -8,7 +8,7 @@ renders it from the server's definition; the Pydantic models enforce the same li
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
@@ -41,6 +41,8 @@ class SolarInputs(InputModel):
     backup_hours: float = Field(default=0, ge=0, le=24)
     budget_inr: Money | None = None
     brand: Annotated[str, StringConstraints(min_length=1, max_length=60)] | None = None
+    roof_type: Literal["rcc_flat", "sloped_tile", "metal_sheet", "ground", "unsure"] = "unsure"
+    shading: Literal["none", "partial", "heavy", "unsure"] = "unsure"
 
     @field_validator("monthly_bill_inr")
     @classmethod
@@ -80,6 +82,8 @@ class SolarInputs(InputModel):
             backup_hours=self.backup_hours,
             budget=self.budget_inr,
             brand=self.brand,
+            roof_type=self.roof_type,
+            shading=self.shading,
         )
 
 
@@ -92,6 +96,7 @@ class CctvInputs(InputModel):
     audio: bool = False
     remote_viewing: bool = True
     recording_days: int = Field(default=15, ge=1, le=90)
+    cameras: int | None = Field(default=None, ge=1, le=64)
     budget_inr: Money | None = None
 
     @field_validator("budget_inr")
@@ -113,6 +118,7 @@ class CctvInputs(InputModel):
             remote_viewing=self.remote_viewing,
             recording_days=self.recording_days,
             budget=self.budget_inr,
+            cameras=self.cameras,
         )
 
 
@@ -200,6 +206,8 @@ class Question:
     default: Any = None
     minimum: float | None = None
     maximum: float | None = None
+    #: The step of the guided form this question belongs to.
+    section: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,7 +225,10 @@ BUDGET = Question(
     "Budget",
     "money",
     unit="₹",
-    help="Optional. Products up to 10% over it are shown with a warning.",
+    help=(
+        "Optional, including installation. Products up to 10% over it are shown with a "
+        "warning; more than that are left out."
+    ),
     minimum=1000,
     maximum=float(MAX_BUDGET),
 )
@@ -282,6 +293,32 @@ QUESTIONNAIRES: dict[str, Questionnaire] = {
                 help="Roof space with sun most of the day. About 100 sq ft per kW.",
                 minimum=50,
                 maximum=1_000_000,
+            ),
+            Question(
+                "roof_type",
+                "Roof type",
+                "select",
+                options=(
+                    ("unsure", "Not sure"),
+                    ("rcc_flat", "Flat concrete (RCC)"),
+                    ("sloped_tile", "Sloped tiles"),
+                    ("metal_sheet", "Metal sheet"),
+                    ("ground", "Ground-mounted (open land)"),
+                ),
+                default="unsure",
+            ),
+            Question(
+                "shading",
+                "Shade on the roof",
+                "select",
+                help="Trees, water tanks or taller buildings that shade the roof.",
+                options=(
+                    ("unsure", "Not sure"),
+                    ("none", "No shade"),
+                    ("partial", "Some shade during the day"),
+                    ("heavy", "Heavy shade"),
+                ),
+                default="unsure",
             ),
             Question(
                 "system_type",
@@ -352,6 +389,14 @@ QUESTIONNAIRES: dict[str, Questionnaire] = {
             Question("audio", "Record sound", "boolean", default=False),
             Question("remote_viewing", "Watch on your phone", "boolean", default=True),
             Question(
+                "cameras",
+                "Number of cameras",
+                "integer",
+                help="Optional. Leave empty and we work it out from the area and entrances.",
+                minimum=1,
+                maximum=64,
+            ),
+            Question(
                 "recording_days",
                 "Keep recordings for",
                 "integer",
@@ -421,3 +466,46 @@ QUESTIONNAIRES: dict[str, Questionnaire] = {
         ),
     ),
 }
+
+
+#: The guided form's steps, in order: (title, question keys). Every question is in one step.
+SECTIONS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
+    "solar": (
+        (
+            "Your electricity",
+            (
+                "monthly_units_kwh",
+                "monthly_bill_inr",
+                "tariff_inr_per_unit",
+                "supply_phase",
+                "sanctioned_load_kw",
+            ),
+        ),
+        ("Your roof", ("roof_area_sqft", "roof_type", "shading")),
+        ("System and budget", ("system_type", "backup_hours", "budget_inr", "brand")),
+    ),
+    "cctv": (
+        (
+            "The place",
+            ("premises_type", "area_sqft", "entry_points", "outdoor_coverage", "cameras"),
+        ),
+        ("Features", ("night_vision", "audio", "remote_viewing", "recording_days")),
+        ("Budget", ("budget_inr",)),
+    ),
+    "purifier": (
+        ("Your water", ("water_source", "tds_ppm", "power_hours")),
+        ("Your household", ("household_size", "daily_litres")),
+        ("Budget", ("budget_inr",)),
+    ),
+}
+
+
+def _with_sections(form: Questionnaire) -> Questionnaire:
+    section_of = {key: title for title, keys in SECTIONS[form.category] for key in keys}
+    return replace(
+        form,
+        questions=tuple(replace(q, section=section_of[q.key]) for q in form.questions),
+    )
+
+
+QUESTIONNAIRES = {category: _with_sections(form) for category, form in QUESTIONNAIRES.items()}

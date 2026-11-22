@@ -38,7 +38,9 @@ describe("ApiError", () => {
         {
           title: "Validation error",
           code: "VALIDATION_ERROR",
-          errors: [{ field: "items[0].quantity", message: "Must be positive", code: "greater_than" }],
+          errors: [
+            { field: "items[0].quantity", message: "Must be positive", code: "greater_than" },
+          ],
         },
         null,
       ),

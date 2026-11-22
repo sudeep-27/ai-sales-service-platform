@@ -49,6 +49,11 @@ class SalesReport(OutputModel):
     #: Snapshot today, whatever the period: unpaid balance on orders that are not cancelled.
     outstanding: Money
     orders_with_balance: int
+    #: Payments voided in the period (by void date): recorded by mistake, bounced, or
+    #: refunded (an order with payments can only be cancelled after they are voided; the
+    #: refund itself is paid outside the system, SECURITY R13).
+    voided_payments: int
+    voided_value: Money
     monthly: list[MonthSales]
     by_category: list[AmountRow]
     by_salesperson: list[AmountRow]
@@ -158,6 +163,119 @@ class RecommendationsReport(OutputModel):
     by_category: list[CategoryRuns]
     leads_from_recommendations: int
     won_from_recommendations: int
+    #: Outcomes: quotations prepared from a recommendation in the period, and where the
+    #: quoted product stood in that recommendation's ranking.
+    quotations_from_runs: int
+    quoted_first_choice: int
+    quoted_top_three: int
+    quoted_not_recommended: int
+    orders_from_runs: int
+    first_choice_rate: float | None
+
+
+class QuotationsReport(OutputModel):
+    """Quotations sent in the period (by send date). Superseded versions are left out: a
+    revision replaces them, so each offer is counted once, by its latest sent version."""
+
+    sent: int
+    sent_value: Money
+    accepted: int
+    accepted_value: Money
+    rejected: int
+    #: Past their validity date without a decision.
+    expired: int
+    #: Sent, still valid, waiting for the customer.
+    awaiting_decision: int
+    #: accepted / sent (null when nothing was sent).
+    conversion_rate: float | None
+    #: accepted / (accepted + rejected + expired).
+    win_rate_of_decided: float | None
+    average_days_to_decision: float | None
+
+
+class ProductPerformanceRow(OutputModel):
+    product_id: uuid.UUID
+    sku: str
+    name: str
+    category: str
+    #: Units on orders placed in the period (cancelled orders excluded).
+    quantity: str
+    orders: int
+    #: Line totals incl. GST after discounts.
+    revenue: Money
+    #: Share of the period's order line revenue (0-1).
+    revenue_share: float | None
+    #: Sent quotations in the period (latest versions) that included the product.
+    quoted: int
+
+
+class InventoryAlertRow(OutputModel):
+    product_id: uuid.UUID
+    sku: str
+    name: str
+    available: int
+    reserved: int
+    threshold: int
+    #: out_of_stock (nothing available) or low_stock (at or below the threshold).
+    state: str
+
+
+class InventoryAlerts(OutputModel):
+    """Snapshot now: stocked, not archived products."""
+
+    out_of_stock: int
+    low_stock: int
+    items: list[InventoryAlertRow]
+
+
+class OpenTicketsPriority(OutputModel):
+    priority: str
+    label: str
+    open: int
+    overdue: int
+
+
+class OpenTicketsReport(OutputModel):
+    """Snapshot now: tickets not yet resolved or closed, whenever they were raised."""
+
+    open: int
+    #: Past their resolution deadline.
+    overdue: int
+    unassigned: int
+    oldest_open_days: float | None
+    by_priority: list[OpenTicketsPriority]
+
+
+class FeedbackTechnician(OutputModel):
+    technician_id: uuid.UUID | None
+    name: str
+    responses: int
+    average_rating: float | None
+
+
+class FeedbackComment(OutputModel):
+    subject_type: str
+    reference: str
+    rating: int
+    comment: str
+    created_at: datetime
+
+
+class FeedbackReport(OutputModel):
+    """Ratings given in the period (by date given)."""
+
+    responses: int
+    average_rating: float | None
+    #: Count per star, 1 to 5.
+    distribution: list[int]
+    low_ratings: int
+    #: Jobs finished in the period (tickets resolved, installations completed) and how many
+    #: of them have been rated so far.
+    finished_jobs: int
+    rated_jobs: int
+    response_rate: float | None
+    by_technician: list[FeedbackTechnician]
+    recent_comments: list[FeedbackComment]
 
 
 class ForecastReport(OutputModel):
@@ -175,4 +293,9 @@ class ReportOverview(OutputModel):
     service: ServiceReport
     technicians: list[TechnicianRow]
     recommendations: RecommendationsReport
+    quotations: QuotationsReport
+    products: list[ProductPerformanceRow]
+    inventory: InventoryAlerts
+    open_tickets: OpenTicketsReport
+    feedback: FeedbackReport
     forecast: ForecastReport

@@ -8,6 +8,12 @@ trained model. Pure Python, no database or network, so every rule is unit-tested
 3. score the rest on weighted factors (0-1 each; weights per category sum to 1);
 4. rank them deterministically (score, then capacity fit, then price, then SKU);
 5. explain every factor in a plain sentence built from the numbers above.
+
+Hard limits (technical fit, budget beyond the tolerance, out of stock unless the
+organisation allows it) exclude a product whatever its score. Prices compared with a budget
+are installed prices (product plus its installation charge). The weights come from
+`config.Config` (the default ruleset unless an organisation overrides them); the score is a
+normalised ranking score between 0 and 1, not a probability of anything.
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.ai.recommender import rules
+from app.ai.recommender.config import DEFAULT, Config
 
 # ---------------------------------------------------------------- inputs
 
@@ -38,6 +45,19 @@ class Candidate:
     is_stocked: bool
     #: Units free to sell right now (on hand minus reserved); 0 when none or not stocked.
     available: int = 0
+    #: Charged on top of the price when the product needs installation (0 otherwise).
+    installation_charge: Decimal = Decimal("0")
+
+    @property
+    def installed_price(self) -> Decimal:
+        return self.price + self.installation_charge
+
+    @property
+    def availability(self) -> str:
+        """in_stock | made_to_order | out_of_stock"""
+        if not self.is_stocked:
+            return "made_to_order"
+        return "in_stock" if self.available > 0 else "out_of_stock"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +72,8 @@ class SolarNeeds:
     backup_hours: float = 0.0
     budget: Decimal | None = None
     brand: str | None = None
+    roof_type: str = "unsure"  # rcc_flat | sloped_tile | metal_sheet | ground | unsure
+    shading: str = "none"  # none | partial | heavy | unsure
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +87,8 @@ class CctvNeeds:
     remote_viewing: bool = True
     recording_days: int = 15
     budget: Decimal | None = None
+    #: The number of cameras the customer wants, when they know (overrides our estimate).
+    cameras: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +155,9 @@ class Result:
     excluded: tuple[Exclusion, ...]
     engine_version: str = rules.ENGINE_VERSION
     ruleset_version: str = rules.RULESET_VERSION
+    #: The weights used for this category, and where they came from.
+    weights: Mapping[str, float] = field(default_factory=dict)
+    config_source: str = "default"
 
     @property
     def nearest(self) -> tuple[Exclusion, ...]:
@@ -212,13 +239,24 @@ def _clamp(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
-def _budget_check(price: Decimal, budget: Decimal | None) -> tuple[str | None, str | None]:
-    """(reason to exclude, warning) for the price against the budget."""
+def _price_text(candidate: Candidate) -> str:
+    """The installed price, with the installation charge spelled out when there is one."""
+    if candidate.installation_charge > 0:
+        return (
+            f"{inr(candidate.installed_price)} installed "
+            f"({inr(candidate.price)} + {inr(candidate.installation_charge)} installation)"
+        )
+    return inr(candidate.price)
+
+
+def _budget_check(candidate: Candidate, budget: Decimal | None) -> tuple[str | None, str | None]:
+    """(reason to exclude, warning) for the installed price against the budget."""
     if budget is None:
         return None, None
+    price = candidate.installed_price
     if price > budget * (1 + rules.BUDGET_TOLERANCE):
         return (
-            f"{inr(price)} is more than 10% over your budget of {inr(budget)}",
+            f"{_price_text(candidate)} is more than 10% over your budget of {inr(budget)}",
             None,
         )
     if price > budget:
@@ -275,20 +313,27 @@ def _add_common(
     best_value: float | None,
 ) -> None:
     """Budget (or value for money), warranty and availability: the same for every category."""
-    price = candidate.price
+    price = candidate.installed_price
     if budget is not None:
         fit = budget_fit(price, budget)
+        text = _price_text(candidate)
         if price <= budget * Decimal(str(rules.BUDGET_FULL_MARKS_RATIO)):
-            sentence = f"Well within your budget at {inr(price)}"
+            sentence = f"Well within your budget at {text}"
         elif price <= budget:
-            sentence = f"Within your budget at {inr(price)}"
+            sentence = f"Within your budget at {text}"
         else:
-            sentence = f"Slightly over your budget at {inr(price)}"
+            sentence = f"Slightly over your budget at {text}"
         scorer.add("budget", "Budget fit", fit, inr(price), sentence)
     else:
         per = value_per(candidate)
         if per is None or best_value is None or per <= 0:
-            scorer.add("budget", "Value for money", 0.5, inr(price), f"Priced at {inr(price)}")
+            scorer.add(
+                "budget",
+                "Value for money",
+                0.5,
+                inr(price),
+                f"Priced at {_price_text(candidate)}; value per unit not comparable",
+            )
         else:
             fit = best_value / per
             per_text = inr(Decimal(str(round(per, 2))))
@@ -330,6 +375,8 @@ class _Profile:
     full_marks_months: int
     value_per: Callable[[Candidate], float | None]
     unit: str
+    #: Called once with the eligible products before scoring (for relative factors).
+    prepare: Callable[[_Context, list[Candidate]], None] | None = None
 
 
 # ----- solar
@@ -351,10 +398,12 @@ def _solar_derive(needs: SolarNeeds) -> _Context:
     required = round(units / (30 * rules.SOLAR_PEAK_SUN_HOURS * rules.SOLAR_PERFORMANCE_RATIO), 2)
     target, note = required, None
     roof_kw: float | None = None
+    usable = rules.SOLAR_SHADE_USABLE.get(needs.shading, 1.0)
     if needs.roof_area_sqft is not None:
-        roof_kw = round(needs.roof_area_sqft / rules.SOLAR_SQFT_PER_KW, 2)
+        roof_kw = round(needs.roof_area_sqft * usable / rules.SOLAR_SQFT_PER_KW, 2)
         if roof_kw < target:
-            target, note = roof_kw, "limited by your roof space"
+            target = roof_kw
+            note = "limited by your roof space" + (" (allowing for shade)" if usable < 1 else "")
     grid_tied = needs.system_type != "off_grid"
     if grid_tied and needs.sanctioned_load_kw is not None and needs.sanctioned_load_kw < target:
         target, note = round(needs.sanctioned_load_kw, 2), "limited by your sanctioned load"
@@ -377,6 +426,23 @@ def _solar_derive(needs: SolarNeeds) -> _Context:
             f"about {target * rules.SOLAR_SQFT_PER_KW:,.0f} sq ft",
         ),
     ]
+    if needs.roof_type != "unsure" or needs.shading not in ("none", "unsure"):
+        shade_text = {
+            "none": "no shade",
+            "partial": "some shade",
+            "heavy": "heavy shade",
+            "unsure": "shade not known",
+        }[needs.shading]
+        derived.append(
+            Derived(
+                "roof",
+                "Roof",
+                usable,
+                None,
+                f"{rules.SOLAR_ROOF_TYPES[needs.roof_type].capitalize()}, {shade_text}",
+                f"about {usable:.0%} of the roof counted as usable" if usable < 1 else None,
+            )
+        )
     if needs_backup:
         derived.append(
             Derived(
@@ -395,10 +461,27 @@ def _solar_derive(needs: SolarNeeds) -> _Context:
     assumptions.append(
         "Estimate: the final design needs a site survey (shading and roof structure)."
     )
+    if needs.shading == "partial":
+        assumptions.append("Some shade: we counted about 80% of the roof as usable.")
+    if needs.shading == "heavy":
+        assumptions.append(
+            "Heavy shade: we counted about half the roof; a site survey may find rooftop "
+            "solar unsuitable."
+        )
+    if needs.roof_type == "metal_sheet":
+        assumptions.append(
+            "Metal-sheet roofs need a special mounting structure; the installation quote may "
+            "differ."
+        )
     numbers = {"units": units, "required": required, "target": target}
     if roof_kw is not None:
         numbers["roof_kw"] = roof_kw
-    return _Context(derived, assumptions, numbers, {"needs_backup": needs_backup})
+    flags = {
+        "needs_backup": needs_backup,
+        "heavy_shade": needs.shading == "heavy",
+        "size_capped": note is not None,
+    }
+    return _Context(derived, assumptions, numbers, flags)
 
 
 def _solar_check(
@@ -415,7 +498,12 @@ def _solar_check(
         reasons.append("Capacity is not listed")
         return reasons, warnings
     target = ctx.numbers["target"]
-    if capacity < target * rules.SOLAR_MIN_SIZE_RATIO:
+    minimum = (
+        rules.SOLAR_MIN_SIZE_RATIO_LIMITED
+        if ctx.flags.get("size_capped")
+        else rules.SOLAR_MIN_SIZE_RATIO
+    )
+    if capacity < target * minimum:
         reasons.append(f"Too small: {_kw(capacity)} for the {target:.1f} kW you need")
     elif capacity > target * rules.SOLAR_MAX_SIZE_RATIO:
         reasons.append(f"Much bigger than you need: {_kw(capacity)} for {target:.1f} kW")
@@ -439,8 +527,18 @@ def _solar_check(
         reasons.append("No battery backup (on-grid only)")
     if needs.system_type == "on_grid" and system == "off-grid":
         reasons.append("Off-grid systems cannot send power to the grid")
+    roof_types = specs.get("roof_types")
+    if (
+        needs.roof_type != "unsure"
+        and isinstance(roof_types, list)
+        and roof_types
+        and needs.roof_type not in roof_types
+    ):
+        reasons.append(f"Not designed for a {rules.SOLAR_ROOF_TYPES[needs.roof_type]}")
     if not system:
         warnings.append("System type is not listed; check with sales")
+    if ctx.flags["heavy_shade"]:
+        warnings.append("Heavy shade on the roof: confirm with a site survey before buying")
     return reasons, warnings
 
 
@@ -498,7 +596,7 @@ def _solar_score(ctx: _Context, needs: SolarNeeds, candidate: Candidate, scorer:
 
 def _per_kw(candidate: Candidate) -> float | None:
     capacity = _number(candidate.specifications.get("capacity_kw"))
-    return float(candidate.price) / capacity if capacity else None
+    return float(candidate.installed_price) / capacity if capacity else None
 
 
 # ----- CCTV
@@ -508,7 +606,8 @@ def _cctv_derive(needs: CctvNeeds) -> _Context:
     per_camera = rules.CCTV_SQFT_PER_CAMERA[needs.premises]
     indoor = math.ceil(needs.area_sqft / per_camera)
     outdoor = rules.CCTV_OUTDOOR_EXTRA_CAMERAS if needs.outdoor else 0
-    cameras = max(1, needs.entry_points + indoor + outdoor)
+    estimate = max(1, needs.entry_points + indoor + outdoor)
+    cameras = needs.cameras if needs.cameras is not None else estimate
     storage_tb = round(
         cameras
         * rules.CCTV_MBPS_PER_CAMERA
@@ -522,8 +621,13 @@ def _cctv_derive(needs: CctvNeeds) -> _Context:
     parts = [f"{needs.entry_points} for entrances", f"{indoor} for {needs.area_sqft:,.0f} sq ft"]
     if outdoor:
         parts.append(f"{outdoor} outdoor")
+    camera_note = (
+        f"you asked for {cameras}; our estimate was {estimate} ({', '.join(parts)})"
+        if needs.cameras is not None
+        else ", ".join(parts)
+    )
     derived = [
-        Derived("cameras", "Cameras needed", cameras, None, str(cameras), ", ".join(parts)),
+        Derived("cameras", "Cameras needed", cameras, None, str(cameras), camera_note),
         Derived(
             "storage_tb",
             "Recording storage",
@@ -562,6 +666,7 @@ def _cctv_feature_status(needs: CctvNeeds, specs: Mapping[str, Any]) -> list[tup
         ("night vision", needs.night_vision, "night_vision"),
         ("audio", needs.audio, "audio"),
         ("remote viewing", needs.remote_viewing, "remote_viewing"),
+        ("outdoor-rated cameras", needs.outdoor, "outdoor_rated"),
     ):
         if wanted:
             status.append((label, specs.get(key) is True))
@@ -601,6 +706,11 @@ def _cctv_check(
             reasons.append(missing)
         elif specs.get(key) is not True:
             warnings.append(f"{unknown}; check with sales")
+    if needs.outdoor:
+        if specs.get("outdoor_rated") is False:
+            reasons.append("Cameras are not rated for outdoor use")
+        elif specs.get("outdoor_rated") is not True:
+            warnings.append("Outdoor (weatherproof) rating is not listed; check with sales")
     storage = _number(specs.get("storage_tb"))
     need = ctx.numbers["storage_tb"]
     if storage is None:
@@ -658,7 +768,7 @@ def _cctv_score(ctx: _Context, needs: CctvNeeds, candidate: Candidate, scorer: _
 
 def _per_channel(candidate: Candidate) -> float | None:
     channels = _number(candidate.specifications.get("channels"))
-    return float(candidate.price) / channels if channels else None
+    return float(candidate.installed_price) / channels if channels else None
 
 
 # ----- water purifiers
@@ -765,6 +875,12 @@ def _purifier_score(
     band = ctx.flags["band"]
     technology = _normalise_technology(specs.get("technology"))
     fit = rules.PURIFIER_TECHNOLOGY_FIT[band].get(technology, 0.5)
+    low_power = (
+        technology not in rules.PURIFIER_NON_ELECTRIC
+        and needs.power_hours < rules.PURIFIER_MIN_POWER_HOURS
+    )
+    if low_power:
+        fit = max(0.0, fit - rules.PURIFIER_LOW_POWER_PENALTY)
     water = {
         "high": "hard (high-TDS)",
         "medium": "medium-TDS",
@@ -775,6 +891,13 @@ def _purifier_score(
         "is ideal for" if fit >= 0.9 else "suits" if fit >= 0.8 else "works, but is not ideal for"
     )
     sentence = f"{technology} {verb} {water} water"
+    if low_power:
+        sentence = (
+            f"{technology} needs electricity; with about {_num(needs.power_hours)} hours a "
+            f"day it often will not run"
+        )
+    elif technology in rules.PURIFIER_NON_ELECTRIC and needs.power_hours < 24:
+        sentence += " and works without electricity"
     scorer.add("technology", "Technology fit", fit, technology, sentence)
     storage = _number(specs.get("storage_litres"))
     needed = ctx.numbers["storage"]
@@ -788,11 +911,47 @@ def _purifier_score(
             f"{_num(storage)} L",
             f"{_num(storage)} L tank for the {_num(needed)} L you need",
         )
+    _purifier_maintenance(ctx, candidate, scorer)
+
+
+def _purifier_prepare(ctx: _Context, eligible: list[Candidate]) -> None:
+    costs = [
+        cost
+        for c in eligible
+        if (cost := _number(c.specifications.get("annual_maintenance_inr"))) is not None
+        and cost > 0
+    ]
+    if costs:
+        ctx.numbers["best_maintenance"] = min(costs)
+
+
+def _purifier_maintenance(ctx: _Context, candidate: Candidate, scorer: _Scorer) -> None:
+    cost = _number(candidate.specifications.get("annual_maintenance_inr"))
+    best = ctx.numbers.get("best_maintenance")
+    if cost is None or best is None or cost <= 0:
+        scorer.add(
+            "maintenance",
+            "Yearly running cost",
+            0.5,
+            "not listed",
+            "Yearly maintenance cost not listed",
+        )
+        return
+    yearly = inr(Decimal(str(cost)))
+    scorer.add(
+        "maintenance",
+        "Yearly running cost",
+        best / cost,
+        f"{yearly}/yr",
+        f"Lowest yearly upkeep of the matches ({yearly})"
+        if cost <= best
+        else f"About {yearly} a year for filters and service",
+    )
 
 
 def _per_litre(candidate: Candidate) -> float | None:
     storage = _number(candidate.specifications.get("storage_litres"))
-    return float(candidate.price) / storage if storage else None
+    return float(candidate.installed_price) / storage if storage else None
 
 
 _PROFILES: dict[str, _Profile] = {
@@ -822,6 +981,7 @@ _PROFILES: dict[str, _Profile] = {
         rules.PURIFIER_WARRANTY_FULL_MARKS_MONTHS,
         _per_litre,
         "litre of tank",
+        _purifier_prepare,
     ),
 }
 
@@ -835,11 +995,18 @@ _NEEDS_TYPES: dict[str, type[object]] = {
 # ---------------------------------------------------------------- entry point
 
 
-def recommend(category: str, needs: Needs, candidates: Iterable[Candidate]) -> Result:
+def recommend(
+    category: str,
+    needs: Needs,
+    candidates: Iterable[Candidate],
+    config: Config | None = None,
+) -> Result:
     """Rank `candidates` for `needs`. Deterministic: the same inputs give the same output."""
     profile = _PROFILES.get(category)
     if profile is None:
         raise ValueError(f"No recommendation rules for category {category!r}")
+    config = config or DEFAULT
+    weights = config.weights_for(category)
     if not isinstance(needs, _NEEDS_TYPES[category]):
         raise TypeError(f"{category} needs {_NEEDS_TYPES[category].__name__}")
     ctx = profile.derive(needs)
@@ -848,25 +1015,30 @@ def recommend(category: str, needs: Needs, candidates: Iterable[Candidate]) -> R
     excluded: list[Exclusion] = []
     for candidate in sorted(candidates, key=lambda c: c.sku):
         reasons, warnings = profile.check(ctx, needs, candidate)
-        reason, warning = _budget_check(candidate.price, budget)
+        reason, warning = _budget_check(candidate, budget)
         if reason:
             reasons.append(reason)
         if warning:
             warnings.append(warning)
-        if candidate.is_stocked and candidate.available <= 0:
-            warnings.append("Out of stock right now, so delivery takes longer")
+        if candidate.availability == "out_of_stock":
+            if config.exclude_out_of_stock:
+                reasons.append("Out of stock right now")
+            else:
+                warnings.append("Out of stock right now, so delivery takes longer")
         if reasons:
             excluded.append(Exclusion(candidate, tuple(reasons)))
         else:
             eligible.append((candidate, warnings))
 
+    if profile.prepare is not None:
+        profile.prepare(ctx, [c for c, _ in eligible])
     per_unit = [profile.value_per(c) for c, _ in eligible]
     positive = [p for p in per_unit if p is not None and p > 0]
     best_value = min(positive) if positive else None
 
     scored: list[tuple[Candidate, tuple[Factor, ...], tuple[str, ...]]] = []
     for candidate, warnings in eligible:
-        scorer = _Scorer(rules.WEIGHTS[category])
+        scorer = _Scorer(weights)
         profile.score(ctx, needs, candidate, scorer)
         _add_common(
             scorer,
@@ -883,7 +1055,7 @@ def recommend(category: str, needs: Needs, candidates: Iterable[Candidate]) -> R
         candidate, factors, _ = item
         total = round(sum(f.contribution for f in factors), 3)
         capacity = next(f.normalised for f in factors if f.key == profile.capacity_key)
-        return (-total, -capacity, candidate.price, candidate.sku)
+        return (-total, -capacity, candidate.installed_price, candidate.sku)
 
     ranked = sorted(scored, key=rank_key)[: rules.TOP_N]
     recommendations = tuple(
@@ -897,14 +1069,44 @@ def recommend(category: str, needs: Needs, candidates: Iterable[Candidate]) -> R
         )
         for index, (candidate, factors, warnings) in enumerate(ranked, start=1)
     )
-    excluded.sort(key=lambda e: (len(e.reasons), e.candidate.price, e.candidate.sku))
+    excluded.sort(key=lambda e: (len(e.reasons), e.candidate.installed_price, e.candidate.sku))
     return Result(
         category=category,
         derived=tuple(ctx.derived),
         assumptions=tuple(ctx.assumptions),
         recommendations=recommendations,
         excluded=tuple(excluded),
+        weights=dict(weights),
+        config_source=config.source,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Attribute:
+    key: str
+    label: str
+    value: str  # "Not listed" when the product does not say
+
+
+def describe(category: str, candidate: Candidate) -> tuple[Attribute, ...]:
+    """The attributes that matter for `category`, formatted for a side-by-side comparison.
+    Missing values are shown as "Not listed", never guessed."""
+    out: list[Attribute] = []
+    for key, label, unit in rules.COMPARE_ATTRIBUTES.get(category, ()):
+        value = candidate.specifications.get(key)
+        if value is None or value == "":
+            text = "Not listed"
+        elif isinstance(value, bool):
+            text = "Yes" if value else "No"
+        elif unit == "₹" and (number := _number(value)) is not None:
+            text = f"{inr(Decimal(str(number)))} a year"
+        elif (number := _number(value)) is not None:
+            text = f"{_num(number)} {unit}" if unit else _num(number)
+        else:
+            text = str(value)
+        out.append(Attribute(key, label, text))
+    out.append(Attribute("warranty", "Warranty", _warranty_text(candidate.warranty_months)))
+    return tuple(out)
 
 
 def _headline(factors: Sequence[Factor]) -> str:

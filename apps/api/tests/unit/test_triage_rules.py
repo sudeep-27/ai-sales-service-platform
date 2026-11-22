@@ -263,3 +263,15 @@ class TestAnthropicAdapter:
         assert build_client(make_settings(llm_provider="none", anthropic_api_key="x")) is None
         client = build_client(make_settings(llm_provider="anthropic", anthropic_api_key="k"))
         assert isinstance(client, AnthropicClient)
+        assert client.url == "https://api.anthropic.com/v1/messages"
+
+    def test_provider_host_is_configurable(self) -> None:
+        client = build_client(
+            make_settings(
+                llm_provider="anthropic",
+                anthropic_api_key="k",
+                anthropic_base_url="http://127.0.0.1:9/",
+            )
+        )
+        assert isinstance(client, AnthropicClient)
+        assert client.url == "http://127.0.0.1:9/v1/messages"

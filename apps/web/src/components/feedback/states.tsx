@@ -22,7 +22,10 @@ function StateLayout({
   return (
     <div
       role={role}
-      className={cn("flex flex-col items-center justify-center gap-3 px-6 py-12 text-center", className)}
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 px-6 py-12 text-center",
+        className,
+      )}
     >
       <span className={cn("flex size-10 items-center justify-center rounded-full", iconClassName)}>
         <Icon aria-hidden className="size-5" />

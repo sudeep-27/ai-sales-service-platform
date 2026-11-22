@@ -18,8 +18,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.ai.triage.rules import safety_terms
+from app.ai.triage.rules import (
+    CATEGORY_NAMES,
+    PRIORITY_NAMES,
+    explain_priority,
+    extract_summary,
+    safety_terms,
+)
 from app.audit import service as audit
+from app.catalog import service as catalog
 from app.catalog.models import Product
 from app.core.errors import (
     BusinessRuleError,
@@ -30,7 +37,7 @@ from app.core.errors import (
 )
 from app.core.money import quantize_money
 from app.core.search import like_pattern
-from app.core.timeutil import today_ist, utcnow
+from app.core.timeutil import IST, today_ist, utcnow
 from app.crm.models import Customer
 from app.engagement import service as engagement
 from app.engagement.service import NotificationContent
@@ -42,16 +49,21 @@ from app.identity.models import Role, User, UserRole
 from app.identity.permissions import RoleName
 from app.identity.principal import Principal
 from app.inventory import service as inventory
+from app.knowledge import service as knowledge
 from app.support import policies
 from app.support.models import ServiceTicket, TicketEvent, TicketPart, TicketTriage
 from app.support.schemas import (
     CommentRequest,
+    GuidancePassage,
     PartRequest,
+    PastTicket,
     TicketAsset,
+    TicketBrief,
     TicketCreate,
     TicketCustomer,
     TicketDetail,
     TicketEventRead,
+    TicketGuidance,
     TicketListItem,
     TicketPartRead,
     TicketTriageRead,
@@ -367,6 +379,13 @@ def _triage_read(triage: TicketTriage, ticket: ServiceTicket) -> TicketTriageRea
         urgency=triage.urgency,
         suggested_priority=triage.suggested_priority,
         summary=triage.summary,
+        priority_reason=explain_priority(
+            source=triage.source,
+            category=triage.category,
+            urgency=triage.urgency,
+            symptoms=list(triage.symptoms),
+            safety_found=list(triage.safety_terms),
+        ),
         confidence=float(triage.confidence),
         symptoms=list(triage.symptoms),
         safety_terms=list(triage.safety_terms),
@@ -419,6 +438,34 @@ async def get_ticket(
     async with session.begin():
         ticket = await _load(session, principal, ticket_id)
         return await _detail(session, principal, ticket)
+
+
+async def find_tickets(
+    session: AsyncSession,
+    principal: Principal,
+    *,
+    ticket_number: str | None,
+    include_closed: bool = False,
+    limit: int = 5,
+) -> list[TicketDetail]:
+    """Tickets this user may see (record-level policy applied), by number or the newest
+    open ones, as the same details the ticket page shows them. Used by the assistant."""
+    async with session.begin():
+        query = policies.scope_tickets(select(ServiceTicket), principal)
+        if ticket_number:
+            query = query.where(
+                func.upper(ServiceTicket.ticket_number) == ticket_number.strip().upper()
+            )
+        elif not include_closed:
+            query = query.where(ServiceTicket.status.in_([s.value for s in OPEN_TICKET_STATUSES]))
+        tickets = list(
+            (
+                await session.execute(
+                    query.order_by(ServiceTicket.created_at.desc(), ServiceTicket.id).limit(limit)
+                )
+            ).scalars()
+        )
+        return [await _detail(session, principal, ticket) for ticket in tickets]
 
 
 @dataclass(frozen=True, slots=True)
@@ -1305,3 +1352,303 @@ async def book_visit(
             raise
         raise translated from exc
     return await get_ticket(session, principal, ticket_id)
+
+
+# ------------------------------------------------------------------ service intelligence
+
+
+#: Words added to the search for each category, so passages match the problem type.
+CATEGORY_QUERY: dict[str, str] = {
+    "not_working": "stopped error not working offline restart",
+    "safety": "sparks smoke burning smell shock safety",
+    "leak": "leak leaking water",
+    "performance": "low generation flow slow picture",
+    "noise": "noise beeps",
+    "damage": "damage cracked broken",
+    "installation_issue": "installation cables mounting",
+    "maintenance_request": "maintenance cleaning filter service",
+    "other": "",
+}
+SAFETY_NOTICE = (
+    "This may be a safety hazard. Keep everyone away from the equipment and, only if it is "
+    "safe to do so, switch off the main supply. Do not open, touch or repair it: a qualified "
+    "technician will inspect it. If there is fire or someone has had a shock, call 112."
+)
+GUIDANCE_NOTE = (
+    "From approved documents. Steps are general guidance; when in doubt, wait for our "
+    "technician rather than working on electrical equipment."
+)
+WARRANTY_TEXT: dict[str, str] = {
+    "in_warranty": "In warranty",
+    "amc": "Covered by a maintenance contract",
+    "out_of_warranty": "Out of warranty",
+    "unknown": "Unknown (no installed product linked)",
+}
+
+
+def _passage(hit: Any) -> GuidancePassage:
+    return GuidancePassage(
+        source_id=hit.chunk_id,
+        title=hit.title,
+        heading=hit.heading,
+        version=hit.version,
+        content=hit.content,
+        for_technicians=hit.audience == "technician",
+    )
+
+
+async def _product_category(session: AsyncSession, ticket: ServiceTicket) -> str | None:
+    if ticket.asset_id is None:
+        return None
+    brief = await fieldservice.asset_brief(
+        session, ticket.organization_id, ticket.asset_id, today_ist()
+    )
+    if brief is None:
+        return None
+    return await catalog.category_slug_of_product(session, ticket.organization_id, brief.product_id)
+
+
+async def _guidance_passages(
+    session: AsyncSession,
+    principal: Principal,
+    ticket: ServiceTicket,
+    category: str | None,
+    safety_first: bool,
+) -> list[GuidancePassage]:
+    audiences = knowledge.audiences_for(principal)
+    query = f"{ticket.subject} {CATEGORY_QUERY.get(ticket.category, '')} {category or ''}"
+    hits: list[Any] = []
+    if safety_first:
+        hits += await knowledge.search_in_tx(
+            session,
+            principal.organization_id,
+            "sparks smoke burning smell shock switch off main supply",
+            audiences,
+            doc_types=["safety"],
+            limit=2,
+        )
+    else:
+        general = [a for a in audiences if a != "technician"]
+        hits += await knowledge.search_in_tx(
+            session,
+            principal.organization_id,
+            query,
+            general,
+            category=category,
+            doc_types=["troubleshooting", "maintenance", "safety", "warranty"],
+            limit=3,
+        )
+    if "technician" in audiences:
+        hits += await knowledge.search_in_tx(
+            session,
+            principal.organization_id,
+            query,
+            ["technician"],
+            category=category,
+            doc_types=["troubleshooting"],
+            limit=2,
+        )
+    seen: set[uuid.UUID] = set()
+    out: list[GuidancePassage] = []
+    for hit in hits:
+        if hit.chunk_id not in seen:
+            seen.add(hit.chunk_id)
+            out.append(_passage(hit))
+    return out
+
+
+async def guidance(
+    session: AsyncSession, principal: Principal, ticket_id: uuid.UUID
+) -> TicketGuidance:
+    """Approved troubleshooting passages for this ticket, filtered by who is reading:
+    customers get customer-safe steps (or, for a possible hazard, only the safety notice),
+    technicians and admins also the technical checks."""
+    async with session.begin():
+        ticket = await _load(session, principal, ticket_id)
+        hazards = safety_terms(f"{ticket.subject}\n{ticket.description}")
+        safety_first = ticket.category == "safety" or bool(hazards)
+        category = await _product_category(session, ticket)
+        passages = await _guidance_passages(session, principal, ticket, category, safety_first)
+    return TicketGuidance(
+        safety_first=safety_first,
+        notice=SAFETY_NOTICE if safety_first else None,
+        passages=passages,
+        note=GUIDANCE_NOTE,
+    )
+
+
+def _ist_text(value: datetime) -> str:
+    return value.astimezone(IST).strftime("%d %b %Y %H:%M")
+
+
+async def technician_brief(
+    session: AsyncSession, principal: Principal, ticket_id: uuid.UUID
+) -> TicketBrief:
+    """A summary for whoever works the ticket, built from the records (no AI)."""
+    if principal.is_customer:
+        raise PermissionDeniedError("The technician brief is for staff.", code="STAFF_ONLY")
+    async with session.begin():
+        ticket = await _load(session, principal, ticket_id)
+        detail = await _detail(session, principal, ticket)
+        triage = await _latest_triage(session, ticket.id)
+        hazards = list(safety_terms(f"{ticket.subject}\n{ticket.description}"))
+        if triage is not None:
+            problem, problem_source = triage.summary, "triage"
+            reason = explain_priority(
+                source=triage.source,
+                category=triage.category,
+                urgency=triage.urgency,
+                symptoms=list(triage.symptoms),
+                safety_found=list(triage.safety_terms),
+            )
+            hazards = list(dict.fromkeys([*hazards, *triage.safety_terms]))
+        else:
+            problem, problem_source = extract_summary(ticket.subject, ticket.description), "extract"
+            reason = "No triage suggestion yet."
+        if PRIORITY_NAMES.get(ticket.priority) and (
+            triage is None or triage.suggested_priority != ticket.priority
+        ):
+            reason = f"Set to {PRIORITY_NAMES[ticket.priority]} on the ticket. Suggestion: {reason}"
+        category = await _product_category(session, ticket)
+        safety_first = ticket.category == "safety" or bool(hazards)
+        checks = [
+            p
+            for p in await _guidance_passages(session, principal, ticket, category, safety_first)
+            if p.for_technicians or not safety_first
+        ]
+        previous: list[PastTicket] = []
+        if ticket.asset_id is not None:
+            rows = (
+                await session.execute(
+                    select(ServiceTicket)
+                    .where(
+                        ServiceTicket.organization_id == ticket.organization_id,
+                        ServiceTicket.asset_id == ticket.asset_id,
+                        ServiceTicket.id != ticket.id,
+                    )
+                    .order_by(ServiceTicket.created_at.desc())
+                    .limit(5)
+                )
+            ).scalars()
+            previous = [
+                PastTicket(
+                    ticket_number=t.ticket_number,
+                    category=t.category,
+                    status=t.status,
+                    created_at=t.created_at,
+                    resolution_notes=(t.resolution_notes or "")[:300] or None,
+                )
+                for t in rows
+            ]
+    asset = detail.asset
+    product = f"{asset.product_name} ({asset.sku})" if asset else detail.product_name
+    warranty = WARRANTY_TEXT.get(detail.warranty_status, detail.warranty_status.replace("_", " "))
+    if asset and asset.warranty_ends_on:
+        warranty += f", cover ends {asset.warranty_ends_on.strftime('%d %b %Y')}"
+    visits = [
+        f"{v.type.replace('_', ' ').capitalize()} {v.appointment_number}: "
+        f"{v.status.replace('_', ' ')}, {_ist_text(v.scheduled_start)}"
+        for v in detail.visits
+    ]
+    parts = [f"{p.quantity} x {p.description} ({p.sku})" for p in detail.parts]
+    safety_note = (
+        "Possible hazard reported ("
+        + ", ".join(hazards)
+        + "). Isolate the supply and confirm it is dead before touching anything; wear the "
+        "protective equipment the checks require."
+        if hazards or ticket.category == "safety"
+        else None
+    )
+    headline = (
+        f"{ticket.ticket_number} · {PRIORITY_NAMES.get(ticket.priority, ticket.priority)} · "
+        f"{CATEGORY_NAMES.get(ticket.category, ticket.category)} · {product or 'no product linked'}"
+    )
+    lines = [
+        headline,
+        f"Problem: {problem}",
+        f"Priority: {reason}",
+    ]
+    if safety_note:
+        lines.append(f"SAFETY: {safety_note}")
+    if asset:
+        serials = ", ".join(asset.serial_numbers) or "not recorded"
+        lines.append(
+            f"Product: {product}; serials {serials}; "
+            f"installed {asset.installed_on.strftime('%d %b %Y')}"
+        )
+    lines.append(f"Warranty: {warranty}")
+    if previous:
+        lines.append(
+            "Earlier tickets on this product: "
+            + "; ".join(f"{p.ticket_number} ({p.category}, {p.status})" for p in previous)
+        )
+    if visits:
+        lines.append("Visits: " + "; ".join(visits))
+    if parts:
+        lines.append("Parts used: " + "; ".join(parts))
+    if checks:
+        lines.append("Checks: " + "; ".join(f"{c.title} > {c.heading}" for c in checks))
+    return TicketBrief(
+        ticket_number=ticket.ticket_number,
+        headline=headline,
+        problem=problem,
+        problem_source=problem_source,
+        priority=ticket.priority,
+        priority_reason=reason,
+        safety_terms=hazards,
+        safety_note=safety_note,
+        product=product,
+        serial_numbers=list(asset.serial_numbers) if asset else [],
+        installed_on=asset.installed_on if asset else None,
+        warranty=warranty,
+        previous_tickets=previous,
+        visits=visits,
+        parts_used=parts,
+        checks=checks,
+        text="\n".join(lines),
+    )
+
+
+# ------------------------------------------------------------------ feedback subjects
+
+
+@dataclass(frozen=True, slots=True)
+class FinishedTicket:
+    """A resolved or closed ticket of the signed-in customer (what feedback can be about)."""
+
+    id: uuid.UUID
+    reference: str
+    title: str
+    customer_id: uuid.UUID
+    technician_id: uuid.UUID | None
+    finished_at: datetime
+    link: str
+
+
+async def finished_tickets_for_customer(
+    session: AsyncSession, principal: Principal, ticket_id: uuid.UUID | None = None
+) -> list[FinishedTicket]:
+    """The customer's resolved or closed tickets (one, when `ticket_id` is given), in the
+    caller's transaction. Staff get none: feedback comes from customers."""
+    if not principal.is_customer or principal.customer_id is None:
+        return []
+    query = policies.scope_tickets(select(ServiceTicket), principal).where(
+        ServiceTicket.status.in_((TicketStatus.RESOLVED.value, TicketStatus.CLOSED.value))
+    )
+    if ticket_id is not None:
+        query = query.where(ServiceTicket.id == ticket_id)
+    tickets = (
+        await session.execute(query.order_by(ServiceTicket.created_at.desc()).limit(50))
+    ).scalars()
+    return [
+        FinishedTicket(
+            id=t.id,
+            reference=t.ticket_number,
+            title=t.subject,
+            customer_id=t.customer_id,
+            technician_id=t.assigned_to,
+            finished_at=t.resolved_at or t.closed_at or t.updated_at,
+            link=_link(t),
+        )
+        for t in tickets
+    ]

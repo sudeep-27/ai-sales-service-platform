@@ -23,7 +23,10 @@ export function LeadRecommendations({ leadId, canRun }: { leadId: string; canRun
   );
   if (!allowed) return null;
   return (
-    <section aria-labelledby="lead-recommendations-heading" className="rounded-lg border bg-card p-5">
+    <section
+      aria-labelledby="lead-recommendations-heading"
+      className="rounded-lg border bg-card p-5"
+    >
       <h2 id="lead-recommendations-heading" className="text-sm font-semibold">
         Recommendations
       </h2>
@@ -32,12 +35,17 @@ export function LeadRecommendations({ leadId, canRun }: { leadId: string; canRun
       ) : !runs.data ? (
         <Skeleton className="mt-3 h-12" />
       ) : runs.data.items.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">None yet. Size a system to see which products fit.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          None yet. Size a system to see which products fit.
+        </p>
       ) : (
         <ul className="mt-3 space-y-2 text-sm">
           {runs.data.items.map((run) => (
             <li key={run.id}>
-              <Link href={`/app/recommend/runs/${run.id}`} className="font-medium hover:text-primary hover:underline">
+              <Link
+                href={`/app/recommend/runs/${run.id}`}
+                className="font-medium hover:text-primary hover:underline"
+              >
                 {run.top_product_name ?? "No exact match"}
               </Link>
               <p className="text-xs text-muted-foreground">

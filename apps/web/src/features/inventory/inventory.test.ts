@@ -13,10 +13,20 @@ describe("inventory URL state", () => {
   });
 
   it("round-trips stock filters and rejects junk", () => {
-    const state = parseInventoryState(new URLSearchParams("status=low&sort=-available&page=2&q=panel"));
-    expect(state.stock).toEqual({ q: "panel", status: "low", sort: "-available", page: 2, pageSize: 25 });
+    const state = parseInventoryState(
+      new URLSearchParams("status=low&sort=-available&page=2&q=panel"),
+    );
+    expect(state.stock).toEqual({
+      q: "panel",
+      status: "low",
+      sort: "-available",
+      page: 2,
+      pageSize: 25,
+    });
     expect(serializeInventoryState(state)).toBe("q=panel&status=low&sort=-available&page=2");
-    const junk = parseInventoryState(new URLSearchParams("status=empty&sort=price&page=abc&product=../../x"));
+    const junk = parseInventoryState(
+      new URLSearchParams("status=empty&sort=price&page=abc&product=../../x"),
+    );
     expect(junk.view).toBe("stock");
     expect(junk.stock.status).toBe("all");
     expect(junk.stock.sort).toBe("name");
@@ -29,14 +39,26 @@ describe("stock change validation", () => {
 
   it("accepts receipts without a reason and requires one for adjustments", () => {
     expect(validateStockChange("receipt", base)).toEqual({});
-    expect(Object.keys(validateStockChange("adjustment", { ...base, quantity: "-2" }))).toEqual(["reason"]);
-    expect(validateStockChange("adjustment", { ...base, quantity: "-2", reason: "Damaged" })).toEqual({});
+    expect(Object.keys(validateStockChange("adjustment", { ...base, quantity: "-2" }))).toEqual([
+      "reason",
+    ]);
+    expect(
+      validateStockChange("adjustment", { ...base, quantity: "-2", reason: "Damaged" }),
+    ).toEqual({});
   });
 
   it("rejects zero, negative receipts, decimals and missing locations", () => {
-    expect(Object.keys(validateStockChange("receipt", { ...base, quantity: "-1" }))).toEqual(["quantity"]);
-    expect(Object.keys(validateStockChange("adjustment", { ...base, quantity: "0", reason: "Count" }))).toEqual(["quantity"]);
-    expect(Object.keys(validateStockChange("receipt", { ...base, quantity: "1.5" }))).toEqual(["quantity"]);
-    expect(Object.keys(validateStockChange("receipt", { ...base, locationId: "" }))).toEqual(["locationId"]);
+    expect(Object.keys(validateStockChange("receipt", { ...base, quantity: "-1" }))).toEqual([
+      "quantity",
+    ]);
+    expect(
+      Object.keys(validateStockChange("adjustment", { ...base, quantity: "0", reason: "Count" })),
+    ).toEqual(["quantity"]);
+    expect(Object.keys(validateStockChange("receipt", { ...base, quantity: "1.5" }))).toEqual([
+      "quantity",
+    ]);
+    expect(Object.keys(validateStockChange("receipt", { ...base, locationId: "" }))).toEqual([
+      "locationId",
+    ]);
   });
 });

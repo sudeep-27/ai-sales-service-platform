@@ -35,7 +35,9 @@ export function SpecFilters({ schema, values, onChange }: SpecFiltersProps) {
                   value={values[minKey] ?? ""}
                   onChange={(event) => onChange(minKey, event.target.value)}
                 />
-                <span aria-hidden className="text-muted-foreground">–</span>
+                <span aria-hidden className="text-muted-foreground">
+                  –
+                </span>
                 <Input
                   aria-label={`${field.label} maximum`}
                   inputMode="decimal"
@@ -53,7 +55,11 @@ export function SpecFilters({ schema, values, onChange }: SpecFiltersProps) {
           <div key={field.key} className="space-y-1">
             <Label htmlFor={id}>{field.label}</Label>
             {field.type === "select" || field.type === "boolean" ? (
-              <Select id={id} value={values[key] ?? ""} onChange={(event) => onChange(key, event.target.value)}>
+              <Select
+                id={id}
+                value={values[key] ?? ""}
+                onChange={(event) => onChange(key, event.target.value)}
+              >
                 <option value="">Any</option>
                 {field.type === "boolean" ? (
                   <>
@@ -69,7 +75,11 @@ export function SpecFilters({ schema, values, onChange }: SpecFiltersProps) {
                 )}
               </Select>
             ) : (
-              <Input id={id} value={values[key] ?? ""} onChange={(event) => onChange(key, event.target.value)} />
+              <Input
+                id={id}
+                value={values[key] ?? ""}
+                onChange={(event) => onChange(key, event.target.value)}
+              />
             )}
           </div>
         );

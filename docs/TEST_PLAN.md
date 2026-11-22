@@ -63,6 +63,14 @@ Each test gets a transaction that is rolled back (fast isolation); tests needing
 - Nightly real-LLM eval on 50-question set; report artifact.
 
 ## 4. E2E journeys (Playwright)
+
+**How they run** (`apps/web/e2e`, `cd apps/web; pnpm e2e`): Playwright starts its own API on :8001 (`app.scripts.e2e_server`) and Next.js dev server on :3001. The API recreates the throwaway database `voltline_e2e` on the local PostgreSQL named by `TEST_DATABASE_URL` (it refuses any name not ending in `_e2e`), migrates and seeds it, ignores `apps/api/.env` (`VOLTLINE_ENV_FILE=none`) and points the AI provider at an address that refuses connections, so every run also proves that AI failure never blocks a workflow. One worker, no retries (a flaky step is a bug), traces and screenshots kept on failure. The seeded accounts use a throwaway password for that database only (`E2E_PASSWORD` overrides it).
+
+**Covered (step 8.3a):** authentication (sign-in, wrong password, return to the requested page, sign-out, a session ended elsewhere); role permissions in the UI and independently in the API for customers, technicians and sales; customer data isolation (a second, self-registered customer cannot see the first one's ticket in the app or the API); product discovery (search, category filter, detail, not found); AI provider failure (assistant falls back with a notice, ticket raising and lead creation still work); invalid input (client messages, server-side 422s including a customer trying to set a priority, an invalid report period).
+
+**Covered (step 8.3b), the business journeys:** recommendation (a customer answers the solar questions, sees ranked matches with a score breakdown, requests a quote, and the lead reaches sales with source "recommendation"); quotation to order (sales builds a quotation in the form with server-calculated totals and sends it; the API refuses a client-supplied price; the customer accepts; the order has the same total, stock is reserved; the office records the payment; booked revenue, collected, orders and accepted quotations in the reports rise by exactly those amounts); inventory (an adjustment larger than the unreserved stock is refused and changes nothing; a valid one changes on-hand and available and appears in the movement history); service ticket (customer raises, admin assigns, technician starts and resolves, customer rates, the reports count the rating and show the comment).
+
+**Original journey list (the design target):**
 1. Visitor → solar recommendation → request quote → lead appears for sales.
 2. Sales → open lead → log call → create quotation from recommendation → send.
 3. Customer → login → accept quotation → sees order.

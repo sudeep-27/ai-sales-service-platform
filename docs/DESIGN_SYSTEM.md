@@ -47,7 +47,7 @@ Never rely on colour alone: badges always include text; priority also shows an i
 - **Forms:** label above field, helper text, inline validation on blur, errors from server mapped to fields; money inputs with ₹ prefix and en-IN grouping; long forms split into sections; sticky footer with Save/Cancel; unsaved-changes guard.
 - **Dialogs:** for short confirmations and small creates; destructive actions require typing or explicit confirm, describe consequence.
 - **Notifications:** toasts (sonner) for transient results; persistent in-app notifications in the bell; inline alerts for page-level problems.
-- **Charts:** only where they answer a question (revenue trend, pipeline by stage, SLA compliance). Recharts, neutral palette + brand, no 3D, no gradients, always with axis labels and a table/CSV alternative.
+- **Charts:** only where they answer a question (revenue trend, pipeline by stage, SLA compliance). In-house accessible components (`components/charts`, ADR-041): neutral palette + brand, no 3D, no gradients, always with labels and a screen-reader table; CSV for the monthly figures.
 - **AI UI:** AI-generated fields carry a small "AI" label with confidence and an "Edit" affordance; recommendation cards show score breakdown in an expandable "Why this?" section; assistant replies render product cards from data.
 
 ## 4. States

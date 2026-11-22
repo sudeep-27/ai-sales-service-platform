@@ -23,9 +23,12 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (anonymousReason === "signed_out") {
       router.replace("/login?signed_out=1");
-    } else if (anonymousReason === "no_session") {
+    } else if (anonymousReason === "no_session" || anonymousReason === "expired") {
       const query = searchParams.toString();
-      router.replace(loginUrl(query ? `${pathname}?${query}` : pathname));
+      const url = loginUrl(query ? `${pathname}?${query}` : pathname);
+      router.replace(
+        anonymousReason === "expired" ? `${url}${url.includes("?") ? "&" : "?"}expired=1` : url,
+      );
     }
   }, [anonymousReason, pathname, searchParams, router]);
 

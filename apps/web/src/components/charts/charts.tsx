@@ -27,7 +27,15 @@ const TONE_FILL: Record<NonNullable<Datum["tone"]>, string> = {
   muted: "fill-slate-400",
 };
 
-function SrTable({ caption, data, valueHeader }: { caption: string; data: Datum[]; valueHeader: string }) {
+function SrTable({
+  caption,
+  data,
+  valueHeader,
+}: {
+  caption: string;
+  data: Datum[];
+  valueHeader: string;
+}) {
   return (
     <table className="sr-only">
       <caption>{caption}</caption>
@@ -64,10 +72,16 @@ export function BarList({
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <figure className={cn("space-y-2.5", className)}>
-      <div role="img" aria-label={`${title}: ${data.map((d) => `${d.label} ${d.display ?? d.value}`).join(", ")}`}>
+      <div
+        role="img"
+        aria-label={`${title}: ${data.map((d) => `${d.label} ${d.display ?? d.value}`).join(", ")}`}
+      >
         <ul aria-hidden className="space-y-2.5">
           {data.map((d) => (
-            <li key={d.label} className="grid grid-cols-[7rem_1fr_3.5rem] items-center gap-3 text-sm">
+            <li
+              key={d.label}
+              className="grid grid-cols-[7rem_1fr_3.5rem] items-center gap-3 text-sm"
+            >
               <span className="truncate text-muted-foreground">{d.label}</span>
               <span className="h-2.5 overflow-hidden rounded-full bg-secondary">
                 <span
@@ -146,10 +160,16 @@ export function ColumnChart({
         ))}
       </svg>
       {/* HTML labels avoid distorted SVG text when the chart stretches. */}
-      <div aria-hidden className="mt-1 grid text-center text-[11px] text-muted-foreground" style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}>
+      <div
+        aria-hidden
+        className="mt-1 grid text-center text-[11px] text-muted-foreground"
+        style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}
+      >
         {data.map((d) => (
           <span key={d.label} className="truncate">
-            <span className="block font-medium text-foreground tabular">{d.display ?? d.value}</span>
+            <span className="tabular block font-medium text-foreground">
+              {d.display ?? d.value}
+            </span>
             {d.label}
           </span>
         ))}

@@ -38,7 +38,10 @@ export function CategoriesPage() {
   if (!can(user, "catalog:manage")) {
     return (
       <>
-        <PageHeader title="Categories" breadcrumbs={[{ label: "Products", href: "/app/products" }, { label: "Categories" }]} />
+        <PageHeader
+          title="Categories"
+          breadcrumbs={[{ label: "Products", href: "/app/products" }, { label: "Categories" }]}
+        />
         <AccessDenied description="Only catalogue managers can change categories." />
       </>
     );
@@ -65,7 +68,10 @@ export function CategoriesPage() {
         <Skeleton className="h-64 w-full" />
       ) : categories.data.length === 0 ? (
         <div className="rounded-lg border bg-card">
-          <EmptyState title="No categories yet" description="Create one to start adding products." />
+          <EmptyState
+            title="No categories yet"
+            description="Create one to start adding products."
+          />
         </div>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
@@ -78,7 +84,8 @@ export function CategoriesPage() {
                     {!category.is_active ? <Badge variant="neutral">Hidden</Badge> : null}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatNumber(category.product_count)} active product{category.product_count === 1 ? "" : "s"} ·{" "}
+                    {formatNumber(category.product_count)} active product
+                    {category.product_count === 1 ? "" : "s"} ·{" "}
                     <span className="font-mono">{category.slug}</span>
                   </p>
                 </div>
@@ -87,7 +94,9 @@ export function CategoriesPage() {
                   Edit
                 </Button>
               </div>
-              {category.description ? <p className="text-sm text-muted-foreground">{category.description}</p> : null}
+              {category.description ? (
+                <p className="text-sm text-muted-foreground">{category.description}</p>
+              ) : null}
               {category.spec_schema.length > 0 ? (
                 <ul className="flex flex-wrap gap-1.5" aria-label={`${category.name} attributes`}>
                   {category.spec_schema.map((field) => (
@@ -147,7 +156,8 @@ function CategoryDialog({
   const save = async () => {
     const found = validateSchema(drafts);
     if (name.trim().length < 2) found.name = "Enter a name (at least 2 characters).";
-    if (!category && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) found.slug = "Lowercase letters, digits and hyphens.";
+    if (!category && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
+      found.slug = "Lowercase letters, digits and hyphens.";
     setErrors(found);
     setFormError(null);
     if (Object.keys(found).length > 0) return;
@@ -165,7 +175,9 @@ function CategoryDialog({
       onSaved();
     } catch (error) {
       setFormError(
-        error instanceof ApiError ? (error.detail ?? error.title) : "The category could not be saved.",
+        error instanceof ApiError
+          ? (error.detail ?? error.title)
+          : "The category could not be saved.",
       );
     } finally {
       setSaving(false);
@@ -209,19 +221,39 @@ function CategoryDialog({
               />
             )}
           </FormField>
-          <FormField label="Slug" required error={errors.slug} hint={category ? "Cannot change after creation." : undefined}>
+          <FormField
+            label="Slug"
+            required
+            error={errors.slug}
+            hint={category ? "Cannot change after creation." : undefined}
+          >
             {(control) => (
-              <Input {...control} value={slug} disabled={Boolean(category)} onChange={(e) => setSlug(e.target.value.toLowerCase())} />
+              <Input
+                {...control}
+                value={slug}
+                disabled={Boolean(category)}
+                onChange={(e) => setSlug(e.target.value.toLowerCase())}
+              />
             )}
           </FormField>
           <FormField label="Description" className="sm:col-span-2">
             {(control) => (
-              <Textarea {...control} rows={2} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Textarea
+                {...control}
+                rows={2}
+                maxLength={500}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
             )}
           </FormField>
           {category ? (
             <div className="flex items-center gap-2">
-              <Checkbox id="category-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
+              <Checkbox
+                id="category-active"
+                checked={active}
+                onChange={(e) => setActive(e.target.checked)}
+              />
               <Label htmlFor="category-active">Visible in the catalogue</Label>
             </div>
           ) : null}
@@ -232,7 +264,12 @@ function CategoryDialog({
           {errors.schema ? <p className="text-xs text-danger">{errors.schema}</p> : null}
           {drafts.map((draft, index) => (
             <div key={index} className="grid gap-3 rounded-md border p-3 sm:grid-cols-6">
-              <FormField label="Label" required error={errors[`${index}.label`]} className="sm:col-span-2">
+              <FormField
+                label="Label"
+                required
+                error={errors[`${index}.label`]}
+                className="sm:col-span-2"
+              >
                 {(control) => (
                   <Input
                     {...control}
@@ -241,20 +278,38 @@ function CategoryDialog({
                     onChange={(e) =>
                       updateDraft(index, {
                         label: e.target.value,
-                        key: draft.key && draft.key !== keyFromLabel(draft.label) ? draft.key : keyFromLabel(e.target.value),
+                        key:
+                          draft.key && draft.key !== keyFromLabel(draft.label)
+                            ? draft.key
+                            : keyFromLabel(e.target.value),
                       })
                     }
                   />
                 )}
               </FormField>
-              <FormField label="Key" required error={errors[`${index}.key`]} className="sm:col-span-2">
+              <FormField
+                label="Key"
+                required
+                error={errors[`${index}.key`]}
+                className="sm:col-span-2"
+              >
                 {(control) => (
-                  <Input {...control} className="font-mono" value={draft.key} maxLength={40} onChange={(e) => updateDraft(index, { key: e.target.value })} />
+                  <Input
+                    {...control}
+                    className="font-mono"
+                    value={draft.key}
+                    maxLength={40}
+                    onChange={(e) => updateDraft(index, { key: e.target.value })}
+                  />
                 )}
               </FormField>
               <FormField label="Type" required className="sm:col-span-2">
                 {(control) => (
-                  <Select {...control} value={draft.type} onChange={(e) => updateDraft(index, { type: e.target.value as SpecType })}>
+                  <Select
+                    {...control}
+                    value={draft.type}
+                    onChange={(e) => updateDraft(index, { type: e.target.value as SpecType })}
+                  >
                     {Object.entries(TYPE_LABELS).map(([value, label]) => (
                       <option key={value} value={value}>
                         {label}
@@ -265,21 +320,45 @@ function CategoryDialog({
               </FormField>
               {draft.type === "number" ? (
                 <FormField label="Unit" error={errors[`${index}.unit`]} className="sm:col-span-2">
-                  {(control) => <Input {...control} value={draft.unit} maxLength={12} onChange={(e) => updateDraft(index, { unit: e.target.value })} />}
+                  {(control) => (
+                    <Input
+                      {...control}
+                      value={draft.unit}
+                      maxLength={12}
+                      onChange={(e) => updateDraft(index, { unit: e.target.value })}
+                    />
+                  )}
                 </FormField>
               ) : null}
               {draft.type === "select" ? (
-                <FormField label="Options (comma-separated)" required error={errors[`${index}.options`]} className="sm:col-span-4">
-                  {(control) => <Input {...control} value={draft.options} onChange={(e) => updateDraft(index, { options: e.target.value })} />}
+                <FormField
+                  label="Options (comma-separated)"
+                  required
+                  error={errors[`${index}.options`]}
+                  className="sm:col-span-4"
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      value={draft.options}
+                      onChange={(e) => updateDraft(index, { options: e.target.value })}
+                    />
+                  )}
                 </FormField>
               ) : null}
               <div className="flex flex-wrap items-center gap-4 sm:col-span-6">
                 <label className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={draft.required} onChange={(e) => updateDraft(index, { required: e.target.checked })} />
+                  <Checkbox
+                    checked={draft.required}
+                    onChange={(e) => updateDraft(index, { required: e.target.checked })}
+                  />
                   Required
                 </label>
                 <label className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={draft.filterable} onChange={(e) => updateDraft(index, { filterable: e.target.checked })} />
+                  <Checkbox
+                    checked={draft.filterable}
+                    onChange={(e) => updateDraft(index, { filterable: e.target.checked })}
+                  />
                   Customers can filter by it
                 </label>
                 <Button
@@ -302,7 +381,15 @@ function CategoryDialog({
             onClick={() =>
               setDrafts((list) => [
                 ...list,
-                { key: "", label: "", type: "text", unit: "", options: "", required: false, filterable: false },
+                {
+                  key: "",
+                  label: "",
+                  type: "text",
+                  unit: "",
+                  options: "",
+                  required: false,
+                  filterable: false,
+                },
               ])
             }
           >
@@ -311,8 +398,8 @@ function CategoryDialog({
           </Button>
           {category && category.product_count > 0 ? (
             <p className="text-xs text-muted-foreground">
-              Existing products must still match the attributes. Making a new attribute required, or removing one that
-              products use, is refused until those products are updated.
+              Existing products must still match the attributes. Making a new attribute required, or
+              removing one that products use, is refused until those products are updated.
             </p>
           ) : null}
         </fieldset>

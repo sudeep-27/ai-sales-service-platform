@@ -19,7 +19,10 @@ export function ProductImage({ url, alt, className }: ProductImageProps) {
       <span
         role="img"
         aria-label={alt ? `${alt} (no photo)` : "No photo"}
-        className={cn("flex items-center justify-center rounded-md bg-secondary text-muted-foreground", className)}
+        className={cn(
+          "flex items-center justify-center rounded-md bg-secondary text-muted-foreground",
+          className,
+        )}
       >
         <Package aria-hidden className="size-1/3 min-h-4 min-w-4" />
       </span>

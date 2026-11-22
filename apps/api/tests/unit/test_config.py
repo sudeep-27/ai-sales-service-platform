@@ -5,7 +5,7 @@ from typing import ClassVar
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Environment, Settings, normalize_database_url
+from app.core.config import Environment, Settings, normalize_database_url, settings_env_file
 
 
 @pytest.mark.parametrize(
@@ -74,3 +74,18 @@ class TestProductionSafety:
     def test_rejects_sql_echo(self) -> None:
         with pytest.raises(ValidationError, match="DB_ECHO"):
             Settings.model_validate({**self.base, "db_echo": True})
+
+    def test_rejects_plain_http_ai_provider(self) -> None:
+        with pytest.raises(ValidationError, match="ANTHROPIC_BASE_URL"):
+            Settings.model_validate({**self.base, "anthropic_base_url": "http://127.0.0.1:9"})
+
+
+class TestEnvFile:
+    def test_reads_apps_api_env_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("VOLTLINE_ENV_FILE", raising=False)
+        assert settings_env_file() == ".env"
+
+    @pytest.mark.parametrize("value", ["none", "None", " NONE "])
+    def test_none_ignores_the_env_file(self, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+        monkeypatch.setenv("VOLTLINE_ENV_FILE", value)
+        assert settings_env_file() is None

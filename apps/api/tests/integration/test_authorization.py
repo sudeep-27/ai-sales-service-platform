@@ -72,6 +72,22 @@ def test_every_non_public_route_requires_authentication() -> None:
         ("POST", f"/api/v1/tickets/{SOME_ID}/triage/rerun"),
         ("POST", f"/api/v1/tickets/{SOME_ID}/triage/apply"),
         ("GET", "/api/v1/reports/overview"),
+        ("GET", "/api/v1/recommendations/settings"),
+        ("PUT", "/api/v1/recommendations/settings"),
+        ("GET", "/api/v1/assistant/status"),
+        ("GET", "/api/v1/assistant/conversations"),
+        ("POST", "/api/v1/assistant/conversations"),
+        ("POST", f"/api/v1/assistant/conversations/{SOME_ID}/messages"),
+        ("DELETE", f"/api/v1/assistant/conversations/{SOME_ID}"),
+        ("POST", f"/api/v1/assistant/actions/{SOME_ID}/confirm"),
+        ("GET", "/api/v1/knowledge/documents"),
+        ("POST", f"/api/v1/knowledge/documents/{SOME_ID}/status"),
+        ("GET", "/api/v1/knowledge/search?q=warranty"),
+        ("GET", f"/api/v1/tickets/{SOME_ID}/guidance"),
+        ("GET", f"/api/v1/tickets/{SOME_ID}/brief"),
+        ("POST", "/api/v1/feedback"),
+        ("GET", "/api/v1/feedback/pending"),
+        ("GET", f"/api/v1/feedback/ticket/{SOME_ID}"),
     ],
 )
 async def test_unauthenticated_calls_are_rejected(world: World, method: str, path: str) -> None:
@@ -97,7 +113,15 @@ async def test_unauthenticated_calls_are_rejected(world: World, method: str, pat
         ("tech", "GET", "/api/v1/recommendations/questionnaires", None),
         ("tech", "POST", "/api/v1/recommendations/solar/runs", {"inputs": {}}),
         ("tech", "POST", f"/api/v1/tickets/{SOME_ID}/triage/rerun", None),
+        # feedback comes from customers
+        ("sales", "GET", "/api/v1/feedback/pending", None),
+        ("tech", "GET", "/api/v1/feedback/pending", None),
+        # knowledge administration is for admins
+        ("tech", "GET", "/api/v1/knowledge/documents", None),
+        ("sales", "GET", "/api/v1/knowledge/documents", None),
+        ("sales", "POST", f"/api/v1/knowledge/documents/{SOME_ID}/status", {"status": "withdrawn"}),
         # customers: no staff endpoints
+        ("cust_a", "GET", "/api/v1/knowledge/documents", None),
         ("cust_a", "GET", "/api/v1/customers", None),
         ("cust_a", "GET", "/api/v1/inventory/levels", None),
         ("cust_a", "POST", "/api/v1/quotations", {"customer_id": SOME_ID, "items": []}),
@@ -136,6 +160,9 @@ async def test_unauthenticated_calls_are_rejected(world: World, method: str, pat
         ("sales", "GET", "/api/v1/reports/overview", None),
         ("tech", "GET", "/api/v1/reports/overview", None),
         ("cust_a", "GET", "/api/v1/reports/overview", None),
+        # scoring weights are a catalogue manager's
+        ("sales", "PUT", "/api/v1/recommendations/settings", {"exclude_out_of_stock": True}),
+        ("tech", "GET", "/api/v1/recommendations/settings", None),
     ],
 )
 async def test_roles_are_limited(

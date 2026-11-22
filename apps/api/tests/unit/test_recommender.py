@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from app.ai.recommender import rules
+from app.ai.recommender.config import Config
 from app.ai.recommender.engine import (
     Candidate,
     CctvNeeds,
@@ -180,24 +181,27 @@ GOLDEN: list[Scenario] = [
         "solar",
         SolarNeeds(SINGLE, monthly_units=400),
         "S-ON-4KW",
-        {"S-ON-4KW", "S-HY-5KW"},
+        {"S-ON-4KW"},
         ("S-ON-5KW-3P", "three-phase"),
         ("S-ON-3KW", "Too small"),
+        ("S-HY-5KW", "Out of stock"),
     ),
     S(
         "solar: 400 units on a three-phase connection",
         "solar",
         SolarNeeds("three", monthly_units=400),
         "S-ON-4KW",
-        {"S-ON-4KW", "S-ON-5KW-3P", "S-HY-5KW"},
+        {"S-ON-4KW", "S-ON-5KW-3P"},
+        ("S-HY-5KW", "Out of stock"),
     ),
     S(
         "solar: needs 4 hours of backup",
         "solar",
         SolarNeeds(SINGLE, monthly_units=400, backup_hours=4),
-        "S-HY-5KW",
-        {"S-HY-5KW"},
+        None,  # the only suitable kit is out of stock: availability is a hard limit
+        set(),
         ("S-ON-4KW", "No battery backup"),
+        ("S-HY-5KW", "Out of stock"),
     ),
     S(
         "solar: off-grid, 250 units",
@@ -221,7 +225,7 @@ GOLDEN: list[Scenario] = [
         "solar",
         SolarNeeds(SINGLE, monthly_bill=Decimal("3000")),
         "S-ON-4KW",
-        {"S-ON-4KW", "S-HY-5KW"},
+        {"S-ON-4KW"},
     ),
     S(
         "solar: roof space limits the size",
@@ -497,7 +501,10 @@ def test_warnings_explain_compromises() -> None:
         "solar", SolarNeeds(SINGLE, monthly_units=300, budget=Decimal("170000")), SOLAR
     )
     assert any("Slightly over your budget" in w for w in over.recommendations[0].warnings)
-    backup = recommend("solar", SolarNeeds(SINGLE, monthly_units=400, backup_hours=4), SOLAR)
+    allowed = Config(exclude_out_of_stock=False)
+    backup = recommend(
+        "solar", SolarNeeds(SINGLE, monthly_units=400, backup_hours=4), SOLAR, allowed
+    )
     assert any("Out of stock" in w for w in backup.recommendations[0].warnings)
     storage = recommend("cctv", CctvNeeds("home", 1200, 2, recording_days=30), CCTV)
     kit4 = next(r for r in storage.recommendations if r.candidate.sku == "C-KIT-4")

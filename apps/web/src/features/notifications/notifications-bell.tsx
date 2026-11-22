@@ -8,7 +8,11 @@ import { useNotifications } from "./notifications-store";
 export function NotificationsBell() {
   const { unread } = useNotifications();
   const label =
-    unread === null ? "Notifications" : unread === 0 ? "Notifications, none unread" : `Notifications, ${unread} unread`;
+    unread === null
+      ? "Notifications"
+      : unread === 0
+        ? "Notifications, none unread"
+        : `Notifications, ${unread} unread`;
   return (
     <Link
       href="/app/notifications"

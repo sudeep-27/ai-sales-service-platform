@@ -65,7 +65,15 @@ export function ReasonDialog({
       }
     >
       <FormField label={fieldLabel} required error={error} hint={hint}>
-        {(control) => <Textarea {...control} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
+        {(control) => (
+          <Textarea
+            {...control}
+            rows={3}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        )}
       </FormField>
     </Dialog>
   );

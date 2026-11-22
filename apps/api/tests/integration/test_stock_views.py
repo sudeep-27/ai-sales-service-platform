@@ -196,5 +196,25 @@ class TestNotifications:
         unread = (await admin.get("/api/v1/notifications?unread_only=true")).json()
         assert unread["items"] == []
 
+    async def test_paging_and_unread_filter(self, world: World) -> None:
+        admin = await world.login("admin")
+        await set_threshold(admin, world.products["kit"], 4)  # 5 available: not low yet
+        await adjust(admin, world, "kit", -1)
+        await set_threshold(admin, world.products["panel"], 1)
+        await adjust(admin, world, "panel", 1)
+        await adjust(admin, world, "panel", -1)
+        everything = (await admin.get("/api/v1/notifications")).json()
+        assert (everything["total"], everything["unread_count"]) == (2, 2)
+        newest, older = everything["items"]
+        first = (await admin.get("/api/v1/notifications?limit=1")).json()
+        second = (await admin.get("/api/v1/notifications?limit=1&offset=1")).json()
+        assert [n["id"] for n in first["items"] + second["items"]] == [newest["id"], older["id"]]
+        assert first["total"] == 2
+        await admin.post(f"/api/v1/notifications/{newest['id']}/read")
+        unread = (await admin.get("/api/v1/notifications?unread_only=true")).json()
+        assert ([n["id"] for n in unread["items"]], unread["total"]) == ([older["id"]], 1)
+        assert (await admin.get("/api/v1/notifications")).json()["total"] == 2
+        assert (await admin.get("/api/v1/notifications?offset=-1")).status_code == 422
+
     async def test_anonymous_cannot_read_notifications(self, world: World) -> None:
         assert (await world.anonymous().get("/api/v1/notifications")).status_code == 401

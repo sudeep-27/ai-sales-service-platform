@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -723,14 +723,17 @@ async def quote_request(
     estimated_value: Decimal | None,
     summary: str,
     notes: str | None,
+    source: Literal["recommendation", "assistant"] = "recommendation",
 ) -> LeadRef:
-    """A customer asked for a quotation from a recommendation.
+    """A customer asked for a quotation (from a recommendation, or an enquiry they confirmed
+    in the assistant).
 
     Reuses their open lead in the same category (adding a note, telling its owner);
-    otherwise creates an unassigned lead with source `recommendation`, follow-up tomorrow,
-    and tells every admin and sales executive so someone claims it.
+    otherwise creates an unassigned lead with that source, follow-up tomorrow, and tells
+    every admin and sales executive so someone claims it.
     """
     now = utcnow()
+    origin = "a recommendation" if source == "recommendation" else "the assistant"
     body = summary if not notes else f"{summary} Customer note: {notes}"
     customer_name = (
         await session.execute(select(Customer.full_name).where(Customer.id == customer_id))
@@ -759,7 +762,7 @@ async def quote_request(
             session,
             lead,
             "note",
-            f"Asked for a quotation from a recommendation. {body}",
+            f"Asked for a quotation from {origin}. {body}",
             actor_id=principal.user_id,
             now=now,
         )
@@ -778,12 +781,12 @@ async def quote_request(
             lead_number=await next_document_number(session, principal.organization_id, "lead"),
             customer_id=customer_id,
             category_id=category_id,
-            source="recommendation",
+            source=source,
             status=LeadStatus.NEW.value,
             assigned_to=None,
             estimated_value=estimated_value,
             next_follow_up_at=now + timedelta(days=1),
-            requirements={"recommendation": summary},
+            requirements={source: summary},
             requirements_complete=True,
             notes=notes,
             created_by=principal.user_id,
@@ -795,7 +798,7 @@ async def quote_request(
             session,
             lead,
             "created",
-            f"Quotation requested from a recommendation. {body}",
+            f"Quotation requested from {origin}. {body}",
             actor_id=principal.user_id,
             now=now,
         )
@@ -806,7 +809,7 @@ async def quote_request(
             entity_type="lead",
             entity_id=lead.id,
             actor=principal,
-            after={"lead_number": lead.lead_number, "source": "recommendation"},
+            after={"lead_number": lead.lead_number, "source": source},
         )
         content = NotificationContent(
             kind="quote_requested",

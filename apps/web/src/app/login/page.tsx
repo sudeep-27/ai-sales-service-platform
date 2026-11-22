@@ -20,7 +20,9 @@ export default function LoginPage() {
         <div className="w-full max-w-sm space-y-6 rounded-xl border bg-card p-6 shadow-sm">
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
-            <p className="text-sm text-muted-foreground">Staff and customers use the same sign-in.</p>
+            <p className="text-sm text-muted-foreground">
+              Staff and customers use the same sign-in.
+            </p>
           </div>
           <SessionProvider>
             <Suspense fallback={<Skeleton className="h-56 w-full" />}>

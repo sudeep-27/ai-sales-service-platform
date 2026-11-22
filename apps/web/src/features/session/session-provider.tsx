@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { fetchMe, logout as apiLogout } from "@/lib/api/auth";
+import { onSessionEnded } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
 import { toSessionUser, type SessionUser } from "./roles";
@@ -10,7 +11,7 @@ import { toSessionUser, type SessionUser } from "./roles";
 export type SessionState =
   | { status: "loading" }
   | { status: "authenticated"; user: SessionUser }
-  | { status: "anonymous"; reason: "no_session" | "signed_out" }
+  | { status: "anonymous"; reason: "no_session" | "signed_out" | "expired" }
   | { status: "error"; error: ApiError };
 
 interface SessionContextValue {
@@ -71,17 +72,32 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Any app request answered with 401 means the session is gone: stop showing the app.
+  useEffect(
+    () =>
+      onSessionEnded(() =>
+        setState((current) =>
+          current.status === "authenticated" ? { status: "anonymous", reason: "expired" } : current,
+        ),
+      ),
+    [],
+  );
+
   const refresh = useCallback(async () => {
     setState(await readSession());
   }, []);
 
   const signOut = useCallback(async () => {
+    // Only the server can end the session (the cookie is httpOnly). If the request fails
+    // the user stays signed in and the caller reports it, rather than appearing signed
+    // out while the cookie still works.
     try {
       await apiLogout();
-    } finally {
-      // Even if the request failed, forget the user locally; the server session expires.
-      setState({ status: "anonymous", reason: "signed_out" });
+    } catch (error) {
+      // 401: the session had already ended, so the user is signed out anyway.
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
+    setState({ status: "anonymous", reason: "signed_out" });
   }, []);
 
   const value = useMemo(() => ({ state, refresh, signOut }), [state, refresh, signOut]);

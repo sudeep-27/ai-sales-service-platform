@@ -25,11 +25,17 @@ export function PageHeader({ title, description, breadcrumbs, actions, meta }: P
               return (
                 <li key={`${crumb.label}-${index}`} className="flex items-center gap-1">
                   {crumb.href && !last ? (
-                    <Link href={crumb.href} className="rounded hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                    <Link
+                      href={crumb.href}
+                      className="rounded hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                    >
                       {crumb.label}
                     </Link>
                   ) : (
-                    <span aria-current={last ? "page" : undefined} className={last ? "text-foreground" : undefined}>
+                    <span
+                      aria-current={last ? "page" : undefined}
+                      className={last ? "text-foreground" : undefined}
+                    >
                       {crumb.label}
                     </span>
                   )}

@@ -5,15 +5,18 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.api.csrf import csrf_protect
+from app.assistant.router import router as assistant_router
 from app.catalog.router import router as catalog_router
 from app.core.errors import Problem
 from app.crm.lead_router import router as lead_router
 from app.crm.router import router as crm_router
 from app.engagement.router import router as engagement_router
+from app.feedback.router import router as feedback_router
 from app.fieldservice.router import router as fieldservice_router
 from app.health.router import router as health_router
 from app.identity.router import router as identity_router
 from app.inventory.router import router as inventory_router
+from app.knowledge.router import router as knowledge_router
 from app.recommendations.router import router as recommendations_router
 from app.reporting.router import router as reporting_router
 from app.sales.router import router as sales_router
@@ -44,6 +47,9 @@ for module_router in (
     recommendations_router,
     reporting_router,
     engagement_router,
+    knowledge_router,
+    assistant_router,
+    feedback_router,
 ):
     api_router.include_router(module_router)
 

@@ -14,6 +14,8 @@ from app.recommendations.schemas import (
     CategorySlug,
     QuestionnaireOut,
     QuoteRequest,
+    RecommenderSettings,
+    RecommenderSettingsUpdate,
     RunCreate,
     RunDetail,
     RunListItem,
@@ -22,6 +24,8 @@ from app.recommendations.schemas import (
 router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
 Recommender = Annotated[Principal, Depends(require("recommendation:run"))]
+#: Scoring weights are part of how the catalogue is sold: catalogue managers (admins).
+ScoringManager = Annotated[Principal, Depends(require("catalog:manage"))]
 
 
 @router.get("/questionnaires", response_model=list[QuestionnaireOut])
@@ -83,3 +87,19 @@ async def request_quote(
     sales team (or adds to the customer's open lead in this category). Repeating it changes
     nothing."""
     return await service.request_quote(session, principal, run_id, payload)
+
+
+@router.get("/settings", response_model=RecommenderSettings)
+async def get_settings(principal: ScoringManager, session: SessionDep) -> RecommenderSettings:
+    """The factor weights per category (current and default) and the out-of-stock rule."""
+    return await service.get_settings(session, principal)
+
+
+@router.put("/settings", response_model=RecommenderSettings)
+async def update_settings(
+    payload: RecommenderSettingsUpdate, principal: ScoringManager, session: SessionDep
+) -> RecommenderSettings:
+    """Change the weights (each factor 0-1, adding up to 1 per category; 422
+    `VALIDATION_ERROR` with `weights.<category>` errors otherwise) and whether out-of-stock
+    products are left out. New runs use them; earlier runs keep the weights they used."""
+    return await service.update_settings(session, principal, payload)

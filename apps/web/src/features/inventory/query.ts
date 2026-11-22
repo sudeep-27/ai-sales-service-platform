@@ -5,7 +5,13 @@ export const STOCK_STATUSES = ["all", "low", "out"] as const;
 export type StockStatus = (typeof STOCK_STATUSES)[number];
 export const STOCK_SORTS = ["name", "-name", "available", "-available", "sku"] as const;
 export type StockSort = (typeof STOCK_SORTS)[number];
-export const MOVEMENT_TYPES = ["receipt", "adjustment", "reservation", "release", "issue"] as const satisfies readonly MovementType[];
+export const MOVEMENT_TYPES = [
+  "receipt",
+  "adjustment",
+  "reservation",
+  "release",
+  "issue",
+] as const satisfies readonly MovementType[];
 
 export interface StockQuery {
   q: string;
@@ -105,8 +111,10 @@ export function validateStockChange(
         : "Enter a whole number: positive to add, negative to remove (not 0).";
   }
   const reason = draft.reason.trim();
-  if (kind === "adjustment" && reason.length < 3) errors.reason = "Explain the adjustment (at least 3 characters).";
+  if (kind === "adjustment" && reason.length < 3)
+    errors.reason = "Explain the adjustment (at least 3 characters).";
   if (reason.length > 300) errors.reason = "Keep the reason under 300 characters.";
-  if (kind === "receipt" && reason.length > 0 && reason.length < 3) errors.reason = "Use at least 3 characters, or leave it empty.";
+  if (kind === "receipt" && reason.length > 0 && reason.length < 3)
+    errors.reason = "Use at least 3 characters, or leave it empty.";
   return errors;
 }

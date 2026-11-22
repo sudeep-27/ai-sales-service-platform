@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Cctv, Droplets, Sun, type LucideIcon } from "lucide-react";
+import { ArrowRight, Cctv, Droplets, SlidersHorizontal, Sun, type LucideIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/app/page-header";
 import { AccessDenied, EmptyState, ErrorState } from "@/components/feedback/states";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { quotationsApi } from "@/features/quotations/api";
 import { can } from "@/features/session/roles";
@@ -45,7 +46,11 @@ export function useRecommendationContext() {
   const context = useAsync(async () => {
     if (leadId) {
       const lead = await quotationsApi.getLead(leadId);
-      return { label: `${lead.customer_name} · lead ${lead.lead_number}`, leadId, customerId: null };
+      return {
+        label: `${lead.customer_name} · lead ${lead.lead_number}`,
+        leadId,
+        customerId: null,
+      };
     }
     if (customerId) {
       const customer = await quotationsApi.getCustomer(customerId);
@@ -53,7 +58,11 @@ export function useRecommendationContext() {
     }
     return null;
   }, [leadId, customerId]);
-  const query = leadId ? `?lead=${encodeURIComponent(leadId)}` : customerId ? `?customer=${encodeURIComponent(customerId)}` : "";
+  const query = leadId
+    ? `?lead=${encodeURIComponent(leadId)}`
+    : customerId
+      ? `?customer=${encodeURIComponent(customerId)}`
+      : "";
   return { context, query, leadId, customerId };
 }
 
@@ -74,11 +83,21 @@ function RecommendHomeContent() {
             : "Size a system with a customer and see which products fit and why. Scores come from transparent rules, not a trained model."
         }
         breadcrumbs={crumbs}
+        actions={
+          can(user, "catalog:manage") ? (
+            <Button asChild variant="outline">
+              <Link href="/app/recommend/settings">
+                <SlidersHorizontal aria-hidden />
+                Scoring weights
+              </Link>
+            </Button>
+          ) : null
+        }
       />
       {context.data ? (
         <p className="mb-4 rounded-md border bg-secondary/40 px-3 py-2 text-sm">
-          Recommending for <span className="font-medium">{context.data.label}</span>. The result is saved on their
-          record.
+          Recommending for <span className="font-medium">{context.data.label}</span>. The result is
+          saved on their record.
         </p>
       ) : null}
 
@@ -113,7 +132,11 @@ function RecommendHomeContent() {
                     <span className="font-semibold">{form.title}</span>
                     <span className="text-sm text-muted-foreground">{form.intro}</span>
                     <span className="mt-auto inline-flex items-center gap-1 text-sm font-medium text-primary">
-                      Start <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
+                      Start{" "}
+                      <ArrowRight
+                        aria-hidden
+                        className="size-4 transition-transform group-hover:translate-x-0.5"
+                      />
                     </span>
                   </Link>
                 </li>
@@ -136,9 +159,15 @@ function RecommendHomeContent() {
         ) : (
           <ul className="divide-y rounded-lg border bg-card">
             {runs.data.items.map((run) => (
-              <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
+              <li
+                key={run.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
+              >
                 <div className="min-w-0">
-                  <Link href={`/app/recommend/runs/${run.id}`} className="font-medium hover:text-primary hover:underline">
+                  <Link
+                    href={`/app/recommend/runs/${run.id}`}
+                    className="font-medium hover:text-primary hover:underline"
+                  >
                     {run.category_name}: {run.top_product_name ?? "no exact match"}
                   </Link>
                   <p className="text-xs text-muted-foreground">
@@ -149,7 +178,9 @@ function RecommendHomeContent() {
                   </p>
                 </div>
                 {run.top_score !== null ? (
-                  <span className="text-xs text-muted-foreground">Best match {scorePercent(run.top_score)}/100</span>
+                  <span className="text-xs text-muted-foreground">
+                    Best match {scorePercent(run.top_score)}/100
+                  </span>
                 ) : null}
               </li>
             ))}

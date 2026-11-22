@@ -17,7 +17,7 @@ On Windows PowerShell:
 $env:SEED_DEMO_PASSWORD="<the same password>"; uv run python -m app.scripts.seed; uv run python -m app.scripts.demo_story
 ```
 
-* **Seed:** the demo business (Voltline), five accounts, the catalogue with stock, and a set of open leads.
+* **Seed:** the demo business (Voltline), five accounts, the catalogue with stock, a set of open leads, and the approved knowledge documents (`python -m app.scripts.knowledge_ingest` loads or refreshes them on their own).
 * **Demo story:** about five months of history for 12 customers, played through the real API as the right person each time (salesperson, admin, technician, the portal customer). Only the clock is moved to past dates (`simulated_clock`, ADR-035), so every rule, permission check, stock movement, document number and timeline entry is real. It runs once; a second run changes nothing. It makes about 200 requests: seconds on a local database, about 5–7 minutes on a remote one such as Neon. Ticket triage uses the keyword rules (no AI calls).
 
 Accounts (password = `SEED_DEMO_PASSWORD`): `admin@voltline.test` (Priya, owner), `sales@voltline.test` (Karthik), `tech@voltline.test` (Imran), `tech2@voltline.test` (Suresh), `customer@voltline.test` (Ravi, portal customer).
@@ -39,7 +39,7 @@ Accounts (password = `SEED_DEMO_PASSWORD`): `admin@voltline.test` (Priya, owner)
 | Arjun Menon (Mysuru) | Hybrid solar quotation sent 3 days ago, **waiting for his decision** |
 | Farida Begum (Mysuru) | Walk-in two days ago, **new lead** |
 
-## 2. The ten-minute walkthrough
+## 2. The walkthrough (about fifteen minutes)
 
 1. **Sign in as Ravi (customer) → Recommendations.** Answer the solar questions: the result explains every score factor and why products were excluded. *Point out:* rule-based and explained, not a black box (ADR-032).
 2. **Sign in as Karthik (sales).** Dashboard: his pipeline, the overdue follow-up (Rohan), hot leads. Open **Arjun Menon's lead** → recommendation card → the sent quotation. *Point out:* totals and GST are computed on the server; sent quotations are frozen (revisions instead).
@@ -48,11 +48,14 @@ Accounts (password = `SEED_DEMO_PASSWORD`): `admin@voltline.test` (Priya, owner)
 5. **Orders:** Farooq's order with a balance due, payments with references, never card details. Stock levels and the movement history behind each installation.
 6. **Sign in as Suresh (technician).** Tomorrow's installation for Nandini: checklist, address, no prices shown.
 7. **Sign in as Ravi (customer).** His quotation and order history, his installed purifier with warranty and next maintenance date, his resolved ticket.
-8. **Close with the engineering:** permissions are enforced on the server for every endpoint (hidden buttons are not the security); database CHECKs and triggers protect money, stock and timelines; hundreds of automated backend and web tests, including one that plays this whole story (`tests/integration/test_demo_story.py`).
+8. **Assistant** (as Ravi, then as Priya). Ask "solar kit warranty": product cards with prices and stock come from the catalogue and the sources from the approved documents. Ask "There are sparks from my inverter": a fixed safety reply with a link to raise a ticket, and the model is never asked. Without an AI key a yellow banner says AI answers are unavailable (search mode). *Point out:* the AI can only use allow-listed tools that check permissions, invented prices or discounts are withheld, enquiries need the customer's Confirm (ADR-039).
+9. **Ticket guidance** (as Ravi, then as Imran or Priya on Prakash's P1 ticket). Ravi sees customer-safe steps; on a hazard only the red safety notice. Staff also see the technician checks, "why this priority", and the **Technician brief** with Copy. *Point out:* built from the records and approved documents, no AI (ADR-040). **Knowledge base** (as Priya): withdraw a document and it disappears from answers at once; "Try a search" shows what the assistant would find.
+10. **Close with the engineering:** permissions are enforced on the server for every endpoint (hidden buttons are not the security); database CHECKs and triggers protect money, stock and timelines; hundreds of automated backend and web tests, including one that plays this whole story (`tests/integration/test_demo_story.py`).
 
 ## 3. Honest limits to mention
 
 * The data is synthetic and the business is fictional.
 * Triage quality was measured on a small synthetic set written by the developer (ADR-033); the AI path has not been evaluated with a real key.
 * Recommendations are rule-based scoring, not machine learning.
+* The assistant's guards and the document search were measured on synthetic sets with known misses (AI_DESIGN §B); the knowledge documents are sample wording.
 * Stock history: the seed's opening stock is dated when the seed ran, so it appears after the story's earlier movements in the stock history list.

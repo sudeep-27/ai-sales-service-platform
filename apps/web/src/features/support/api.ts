@@ -104,6 +104,8 @@ export interface TicketTriage {
   urgency: "low" | "medium" | "high" | "critical";
   suggested_priority: TicketPriority;
   summary: string;
+  /** Why this priority: the safety rule, the words found and the category's urgency. */
+  priority_reason: string;
   confidence: number;
   symptoms: string[];
   safety_terms: string[];
@@ -113,6 +115,52 @@ export interface TicketTriage {
   fallback_reason: string | null;
   matches_ticket: boolean;
   created_at: string;
+}
+
+export interface GuidancePassage {
+  source_id: string;
+  title: string;
+  heading: string;
+  version: string;
+  content: string;
+  /** Technician-only checks (the server never sends them to customers or sales staff). */
+  for_technicians: boolean;
+}
+
+export interface TicketGuidance {
+  safety_first: boolean;
+  notice: string | null;
+  passages: GuidancePassage[];
+  note: string;
+}
+
+export interface PastTicket {
+  ticket_number: string;
+  category: TicketCategory;
+  status: string;
+  created_at: string;
+  resolution_notes: string | null;
+}
+
+/** Technician-facing summary built from records and approved documents (no AI). */
+export interface TicketBrief {
+  ticket_number: string;
+  headline: string;
+  problem: string;
+  problem_source: "triage" | "extract";
+  priority: TicketPriority;
+  priority_reason: string;
+  safety_terms: string[];
+  safety_note: string | null;
+  product: string | null;
+  serial_numbers: string[];
+  installed_on: string | null;
+  warranty: string;
+  previous_tickets: PastTicket[];
+  visits: string[];
+  parts_used: string[];
+  checks: GuidancePassage[];
+  text: string;
 }
 
 export interface TicketDetail extends TicketListItem {
@@ -168,14 +216,16 @@ const post = (id: string, action: string, json?: unknown) =>
   apiRequest<TicketDetail>(`${one(id)}/${action}`, { method: "POST", json });
 
 export const ticketsApi = {
-  list: (query: TicketQuery) => apiRequest<OffsetPage<TicketListItem>>(`${BASE}?${toTicketApiParams(query).toString()}`),
+  list: (query: TicketQuery) =>
+    apiRequest<OffsetPage<TicketListItem>>(`${BASE}?${toTicketApiParams(query).toString()}`),
   forAsset: (assetId: string) =>
     apiRequest<OffsetPage<TicketListItem>>(
       `${BASE}?${new URLSearchParams({ asset_id: assetId, status: "all", sort: "created_at", dir: "desc" }).toString()}`,
     ),
   get: (id: string) => apiRequest<TicketDetail>(one(id)),
   create: (input: TicketInput) => apiRequest<TicketDetail>(BASE, { method: "POST", json: input }),
-  update: (id: string, change: TicketChange) => apiRequest<TicketDetail>(one(id), { method: "PATCH", json: change }),
+  update: (id: string, change: TicketChange) =>
+    apiRequest<TicketDetail>(one(id), { method: "PATCH", json: change }),
   assign: (id: string, technicianId: string) => post(id, "assign", { technician_id: technicianId }),
   start: (id: string) => post(id, "start"),
   hold: (id: string, reason: string) => post(id, "hold", { reason }),
@@ -184,10 +234,13 @@ export const ticketsApi = {
   close: (id: string, notes: string | null) => post(id, "close", { notes }),
   confirm: (id: string) => post(id, "confirm"),
   reopen: (id: string, reason: string) => post(id, "reopen", { reason }),
-  comment: (id: string, body: string, internal: boolean) => post(id, "comments", { body, internal }),
+  comment: (id: string, body: string, internal: boolean) =>
+    post(id, "comments", { body, internal }),
   recordPart: (id: string, productId: string, quantity: number) =>
     post(id, "parts", { product_id: productId, quantity }),
   bookVisit: (id: string, input: BookingInput) => post(id, "visits", input),
   rerunTriage: (id: string) => post(id, "triage/rerun"),
   applyTriage: (id: string, version: number) => post(id, "triage/apply", { version }),
+  guidance: (id: string) => apiRequest<TicketGuidance>(`${one(id)}/guidance`),
+  brief: (id: string) => apiRequest<TicketBrief>(`${one(id)}/brief`),
 };

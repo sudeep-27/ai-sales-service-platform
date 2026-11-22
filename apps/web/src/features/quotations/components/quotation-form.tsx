@@ -51,7 +51,12 @@ let keySeed = 0;
 const makeKey = () => `line-${++keySeed}`;
 
 type Mode =
-  | { kind: "create"; leadId: string | null; leadNumber: string | null }
+  | {
+      kind: "create";
+      leadId: string | null;
+      leadNumber: string | null;
+      recommendationId: string | null;
+    }
   | { kind: "edit"; quotation: QuotationDetail };
 
 // ------------------------------------------------------------------ entry points
@@ -98,13 +103,17 @@ function NewQuotationLoader({
   const prefill = useAsync(async () => {
     if (recommendationId) {
       const run = await recommendationsApi.get(recommendationId);
-      if (!run.customer_id) throw new Error("This recommendation is not for a customer, so it cannot become a quotation.");
+      if (!run.customer_id)
+        throw new Error(
+          "This recommendation is not for a customer, so it cannot become a quotation.",
+        );
       const customer = await quotationsApi.getCustomer(run.customer_id);
       const product = pickQuotedProduct(run, productId);
       return {
         customer,
         leadId: run.lead_id,
         leadNumber: run.lead_number,
+        recommendationId: run.id,
         lines: product ? addProduct([], product, makeKey) : [],
       };
     }
@@ -117,12 +126,24 @@ function NewQuotationLoader({
         phone: lead.phone,
         email: lead.email,
       };
-      return { customer, leadId: lead.id, leadNumber: lead.lead_number, lines: [] };
+      return {
+        customer,
+        leadId: lead.id,
+        leadNumber: lead.lead_number,
+        recommendationId: null,
+        lines: [],
+      };
     }
     if (customerId) {
-      return { customer: await quotationsApi.getCustomer(customerId), leadId: null, leadNumber: null, lines: [] };
+      return {
+        customer: await quotationsApi.getCustomer(customerId),
+        leadId: null,
+        leadNumber: null,
+        recommendationId: null,
+        lines: [],
+      };
     }
-    return { customer: null, leadId: null, leadNumber: null, lines: [] };
+    return { customer: null, leadId: null, leadNumber: null, recommendationId: null, lines: [] };
   }, [leadId, customerId, recommendationId, productId]);
 
   if (prefill.status === "error") {
@@ -140,7 +161,12 @@ function NewQuotationLoader({
   if (!prefill.data) return <FormSkeleton />;
   return (
     <QuotationEditor
-      mode={{ kind: "create", leadId: prefill.data.leadId, leadNumber: prefill.data.leadNumber }}
+      mode={{
+        kind: "create",
+        leadId: prefill.data.leadId,
+        leadNumber: prefill.data.leadNumber,
+        recommendationId: prefill.data.recommendationId,
+      }}
       initialCustomer={prefill.data.customer}
       initialLines={prefill.data.lines}
       initialValidUntil=""
@@ -166,7 +192,10 @@ export function EditQuotation({ id }: { id: string }) {
       <>
         <PageHeader title="Edit quotation" breadcrumbs={crumbs("Edit")} />
         {notFound ? (
-          <EmptyState title="Quotation not found" description="It does not exist or belongs to someone else." />
+          <EmptyState
+            title="Quotation not found"
+            description="It does not exist or belongs to someone else."
+          />
         ) : (
           <ErrorState description={quotation.error?.message} onRetry={quotation.reload} />
         )}
@@ -178,7 +207,10 @@ export function EditQuotation({ id }: { id: string }) {
   if (!q.actions.includes("edit")) {
     return (
       <>
-        <PageHeader title={quotationLabel(q.quotation_number, q.revision)} breadcrumbs={crumbs("Edit")} />
+        <PageHeader
+          title={quotationLabel(q.quotation_number, q.revision)}
+          breadcrumbs={crumbs("Edit")}
+        />
         <EmptyState
           title="This quotation can no longer be changed"
           description="Only drafts can be edited. Move it back to draft, or create a revision once it has been sent."
@@ -243,7 +275,13 @@ interface PreviewState {
   error?: string;
 }
 
-function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUntil, initialNotes }: EditorProps) {
+function QuotationEditor({
+  mode,
+  initialCustomer,
+  initialLines,
+  initialValidUntil,
+  initialNotes,
+}: EditorProps) {
   const router = useRouter();
   const toast = useToast();
   const today = todayInputValue(useNow());
@@ -267,7 +305,10 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
         (data) => setPreview({ key: previewKey, data }),
         (error: unknown) => {
           if (!controller.signal.aborted) {
-            setPreview({ key: previewKey, error: error instanceof Error ? error.message : "Could not calculate totals." });
+            setPreview({
+              key: previewKey,
+              error: error instanceof Error ? error.message : "Could not calculate totals.",
+            });
           }
         },
       );
@@ -282,7 +323,9 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
 
   const existing = mode.kind === "edit" ? mode.quotation : null;
   const editing = existing !== null;
-  const title = existing ? `Edit ${quotationLabel(existing.quotation_number, existing.revision)}` : "New quotation";
+  const title = existing
+    ? `Edit ${quotationLabel(existing.quotation_number, existing.revision)}`
+    : "New quotation";
   const leadNumber = mode.kind === "edit" ? mode.quotation.lead_number : mode.leadNumber;
   const customerLocked = mode.kind === "edit" || mode.leadId !== null;
 
@@ -290,7 +333,10 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
     setLines((all) => all.map((line) => (line.key === key ? { ...line, ...patch } : line)));
 
   const save = async () => {
-    const found = validateQuotationForm({ customerId: customer?.id ?? null, validUntil, notes, lines }, today);
+    const found = validateQuotationForm(
+      { customerId: customer?.id ?? null, validUntil, notes, lines },
+      today,
+    );
     setErrors(found);
     setFormError(null);
     if (hasErrors(found)) {
@@ -306,11 +352,15 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
       };
       const saved =
         mode.kind === "edit"
-          ? await quotationsApi.update(mode.quotation.id, { ...body, version: mode.quotation.version })
+          ? await quotationsApi.update(mode.quotation.id, {
+              ...body,
+              version: mode.quotation.version,
+            })
           : await quotationsApi.create({
               ...body,
               customer_id: customer?.id ?? "",
               lead_id: mode.leadId,
+              recommendation_run_id: mode.recommendationId,
             });
       toast.success(
         editing ? "Quotation saved" : `Quotation ${saved.quotation_number} created`,
@@ -346,10 +396,18 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
             <h2 id="customer-heading" className="sr-only">
               Customer
             </h2>
-            <CustomerPicker value={customer} onChange={setCustomer} locked={customerLocked} error={errors.customer} />
+            <CustomerPicker
+              value={customer}
+              onChange={setCustomer}
+              locked={customerLocked}
+              error={errors.customer}
+            />
           </section>
 
-          <section aria-labelledby="lines-heading" className="space-y-4 rounded-lg border bg-card p-5">
+          <section
+            aria-labelledby="lines-heading"
+            className="space-y-4 rounded-lg border bg-card p-5"
+          >
             <div className="flex items-baseline justify-between gap-3">
               <h2 id="lines-heading" className="text-sm font-semibold">
                 Products
@@ -360,7 +418,9 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
             </div>
             <ProductPicker
               disabled={lines.length >= MAX_LINES}
-              onPick={(p) => setLines((all) => addProduct(all, { id: p.id, sku: p.sku, name: p.name }, makeKey))}
+              onPick={(p) =>
+                setLines((all) => addProduct(all, { id: p.id, sku: p.sku, name: p.name }, makeKey))
+              }
             />
             {errors.lines ? (
               <p role="alert" className="text-xs font-medium text-danger">
@@ -373,11 +433,21 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
                   <caption className="sr-only">Quotation lines</caption>
                   <thead>
                     <tr className="border-b text-left text-xs text-muted-foreground">
-                      <th scope="col" className="py-2 pr-3 font-medium">Product</th>
-                      <th scope="col" className="w-24 py-2 pr-3 font-medium">Quantity</th>
-                      <th scope="col" className="w-24 py-2 pr-3 font-medium">Discount %</th>
-                      <th scope="col" className="py-2 pr-3 text-right font-medium">Unit price</th>
-                      <th scope="col" className="py-2 pr-3 text-right font-medium">Line total</th>
+                      <th scope="col" className="py-2 pr-3 font-medium">
+                        Product
+                      </th>
+                      <th scope="col" className="w-24 py-2 pr-3 font-medium">
+                        Quantity
+                      </th>
+                      <th scope="col" className="w-24 py-2 pr-3 font-medium">
+                        Discount %
+                      </th>
+                      <th scope="col" className="py-2 pr-3 text-right font-medium">
+                        Unit price
+                      </th>
+                      <th scope="col" className="py-2 pr-3 text-right font-medium">
+                        Line total
+                      </th>
                       <th scope="col" className="w-10 py-2">
                         <span className="sr-only">Remove</span>
                       </th>
@@ -393,7 +463,9 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
                             <p className="font-medium">{line.name}</p>
                             <p className="font-mono text-xs text-muted-foreground">{line.sku}</p>
                             {priced?.exceeds_discount_limit ? (
-                              <p className="mt-1 text-xs font-medium text-warning">Needs approval</p>
+                              <p className="mt-1 text-xs font-medium text-warning">
+                                Needs approval
+                              </p>
                             ) : null}
                           </td>
                           <td className="py-2 pr-3">
@@ -415,23 +487,29 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
                               aria-invalid={lineErrors?.discountPercent ? true : undefined}
                               placeholder="0"
                               value={line.discountPercent}
-                              onChange={(e) => updateLine(line.key, { discountPercent: e.target.value })}
+                              onChange={(e) =>
+                                updateLine(line.key, { discountPercent: e.target.value })
+                              }
                             />
                             {lineErrors?.discountPercent ? (
-                              <p className="mt-1 text-xs text-danger">{lineErrors.discountPercent}</p>
+                              <p className="mt-1 text-xs text-danger">
+                                {lineErrors.discountPercent}
+                              </p>
                             ) : null}
                           </td>
-                          <td className="py-2 pr-3 text-right tabular">
+                          <td className="tabular py-2 pr-3 text-right">
                             {priced ? (
                               <>
                                 {formatMoney(priced.unit_price, EXACT)}
-                                <span className="block text-xs text-muted-foreground">+{priced.tax_rate}% tax</span>
+                                <span className="block text-xs text-muted-foreground">
+                                  +{priced.tax_rate}% tax
+                                </span>
                               </>
                             ) : (
                               "—"
                             )}
                           </td>
-                          <td className="py-2 pr-3 text-right font-medium tabular">
+                          <td className="tabular py-2 pr-3 text-right font-medium">
                             {priced ? formatMoney(priced.line_total, EXACT) : "—"}
                           </td>
                           <td className="py-2 text-right">
@@ -439,7 +517,9 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}
+                              onClick={() =>
+                                setLines((all) => all.filter((l) => l.key !== line.key))
+                              }
                             >
                               <Trash2 aria-hidden />
                               <span className="sr-only">Remove {line.name}</span>
@@ -458,7 +538,10 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
             )}
           </section>
 
-          <section aria-labelledby="terms-heading" className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2">
+          <section
+            aria-labelledby="terms-heading"
+            className="grid gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2"
+          >
             <h2 id="terms-heading" className="text-sm font-semibold sm:col-span-2">
               Terms
             </h2>
@@ -468,7 +551,13 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
               hint={editing ? undefined : "Leave blank to use the standard validity period."}
             >
               {(control) => (
-                <Input {...control} type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+                <Input
+                  {...control}
+                  type="date"
+                  min={today}
+                  value={validUntil}
+                  onChange={(e) => setValidUntil(e.target.value)}
+                />
               )}
             </FormField>
             <FormField
@@ -492,14 +581,20 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <section aria-labelledby="totals-heading" aria-live="polite" className="rounded-lg border bg-card p-5">
+          <section
+            aria-labelledby="totals-heading"
+            aria-live="polite"
+            className="rounded-lg border bg-card p-5"
+          >
             <h2 id="totals-heading" className="text-sm font-semibold">
               Totals
             </h2>
             {lines.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">Add a product to see the totals.</p>
             ) : inputs === null ? (
-              <p className="mt-2 text-sm text-muted-foreground">Fix the highlighted lines to see the totals.</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Fix the highlighted lines to see the totals.
+              </p>
             ) : current?.error ? (
               <p role="alert" className="mt-2 text-sm text-danger">
                 {current.error}
@@ -519,21 +614,24 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
                 </dl>
                 {totals.discount_requires_approval ? (
                   <p className="mt-3 flex gap-2 rounded-md bg-warning-subtle px-3 py-2 text-xs">
-                    <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                    A discount above {totals.discount_limit_percent}% needs an admin&apos;s approval before the
+                    <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />A discount above{" "}
+                    {totals.discount_limit_percent}% needs an admin&apos;s approval before the
                     quotation can be sent.
                   </p>
                 ) : null}
               </>
             )}
             <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
-              Calculated by the server from current catalogue prices and tax rates, and calculated again when you
-              save. You cannot type a price here.
+              Calculated by the server from current catalogue prices and tax rates, and calculated
+              again when you save. You cannot type a price here.
             </p>
           </section>
 
           {formError ? (
-            <p role="alert" className="rounded-md bg-danger-subtle px-3 py-2 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="rounded-md bg-danger-subtle px-3 py-2 text-sm font-medium text-danger"
+            >
               {formError}
             </p>
           ) : null}
@@ -542,7 +640,9 @@ function QuotationEditor({ mode, initialCustomer, initialLines, initialValidUnti
               {saving ? "Saving…" : editing ? "Save changes" : "Save as draft"}
             </Button>
             <Button type="button" variant="outline" asChild>
-              <Link href={existing ? `/app/quotations/${existing.id}` : "/app/quotations"}>Cancel</Link>
+              <Link href={existing ? `/app/quotations/${existing.id}` : "/app/quotations"}>
+                Cancel
+              </Link>
             </Button>
           </div>
         </aside>

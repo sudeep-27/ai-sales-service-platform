@@ -103,7 +103,10 @@ export function fromProduct(product: ProductDetail): ProductFormValues {
     installationCharge: product.installation_charge,
     installationNotes: product.installation_notes ?? "",
     lowStockThreshold: String(product.low_stock_threshold),
-    maintenanceMonths: product.maintenance_interval_months === null ? "" : String(product.maintenance_interval_months),
+    maintenanceMonths:
+      product.maintenance_interval_months === null
+        ? ""
+        : String(product.maintenance_interval_months),
     maintenanceTask: product.maintenance_task ?? "",
     isStocked: product.is_stocked,
     isPublished: product.is_published,
@@ -115,7 +118,10 @@ export function fromProduct(product: ProductDetail): ProductFormValues {
 }
 
 /** Convert raw inputs to typed specification values; blank optional values are left out. */
-export function specValues(schema: SpecField[], raw: Record<string, string>): Record<string, SpecValue> {
+export function specValues(
+  schema: SpecField[],
+  raw: Record<string, string>,
+): Record<string, SpecValue> {
   const out: Record<string, SpecValue> = {};
   for (const field of schema) {
     const value = (raw[field.key] ?? "").trim();
@@ -144,7 +150,8 @@ export function validateProductForm(
   if (values.name.trim().length < 2) errors.name = "Enter a product name (at least 2 characters).";
   if (!SLUG.test(values.slug)) errors.slug = "Use lowercase letters, digits and single hyphens.";
   if (mode === "create") {
-    if (!MONEY.test(values.price)) errors.current_price = "Enter a price in rupees, e.g. 14500 or 14500.50.";
+    if (!MONEY.test(values.price))
+      errors.current_price = "Enter a price in rupees, e.g. 14500 or 14500.50.";
     if (!TAX.test(values.taxRate) || Number(values.taxRate) > 100) {
       errors.tax_rate = "Enter a tax rate between 0 and 100.";
     }
@@ -152,7 +159,8 @@ export function validateProductForm(
   if (!WHOLE.test(values.warrantyMonths) || Number(values.warrantyMonths) > 600) {
     errors.warranty_months = "Enter whole months between 0 and 600.";
   }
-  if (!MONEY.test(values.installationCharge)) errors.installation_charge = "Enter an amount, e.g. 2500.";
+  if (!MONEY.test(values.installationCharge))
+    errors.installation_charge = "Enter an amount, e.g. 2500.";
   if (!WHOLE.test(values.lowStockThreshold) || Number(values.lowStockThreshold) > 100_000) {
     errors.low_stock_threshold = "Enter a whole number (0 turns alerts off).";
   }
@@ -165,9 +173,12 @@ export function validateProductForm(
   } else if (!months && task) {
     errors.maintenance_interval_months = "Say how often, or clear the task.";
   }
-  if (task && (task.length < 3 || task.length > 120)) errors.maintenance_task = "Use 3 to 120 characters.";
-  if (values.description.length > 5000) errors.description = "Keep the description under 5,000 characters.";
-  if (values.installationNotes.length > 2000) errors.installation_notes = "Keep notes under 2,000 characters.";
+  if (task && (task.length < 3 || task.length > 120))
+    errors.maintenance_task = "Use 3 to 120 characters.";
+  if (values.description.length > 5000)
+    errors.description = "Keep the description under 5,000 characters.";
+  if (values.installationNotes.length > 2000)
+    errors.installation_notes = "Keep notes under 2,000 characters.";
 
   for (const field of schema) {
     const raw = (values.specs[field.key] ?? "").trim();
@@ -176,17 +187,21 @@ export function validateProductForm(
       if (field.required) errors[key] = `${field.label} is required.`;
       continue;
     }
-    if (field.type === "number" && !NUMBER.test(raw)) errors[key] = `${field.label} must be a number.`;
+    if (field.type === "number" && !NUMBER.test(raw))
+      errors[key] = `${field.label} must be a number.`;
     if (field.type === "select" && !(field.options ?? []).includes(raw)) {
       errors[key] = `Choose one of the listed options.`;
     }
-    if (field.type === "text" && raw.length > 200) errors[key] = `${field.label} must be at most 200 characters.`;
+    if (field.type === "text" && raw.length > 200)
+      errors[key] = `${field.label} must be at most 200 characters.`;
   }
 
   if (values.images.length > MAX_IMAGES) errors.images = `Add at most ${MAX_IMAGES} images.`;
   values.images.forEach((image, index) => {
-    if (!HTTPS_URL.test(image.url.trim())) errors[`images.${index}.url`] = "Use a secure https:// link.";
-    if (!image.altText.trim()) errors[`images.${index}.alt_text`] = "Describe the image for screen readers.";
+    if (!HTTPS_URL.test(image.url.trim()))
+      errors[`images.${index}.url`] = "Use a secure https:// link.";
+    if (!image.altText.trim())
+      errors[`images.${index}.alt_text`] = "Describe the image for screen readers.";
   });
   return errors;
 }
@@ -207,16 +222,29 @@ function common(values: ProductFormValues, schema: SpecField[]): Record<string, 
     installation_charge: values.installationCharge,
     installation_notes: optional(values.installationNotes),
     low_stock_threshold: Number(values.lowStockThreshold),
-    maintenance_interval_months: values.maintenanceMonths.trim() ? Number(values.maintenanceMonths.trim()) : null,
+    maintenance_interval_months: values.maintenanceMonths.trim()
+      ? Number(values.maintenanceMonths.trim())
+      : null,
     maintenance_task: optional(values.maintenanceTask),
     is_stocked: values.isStocked,
     is_published: values.isPublished,
-    images: values.images.map((image) => ({ url: image.url.trim(), alt_text: image.altText.trim() })),
+    images: values.images.map((image) => ({
+      url: image.url.trim(),
+      alt_text: image.altText.trim(),
+    })),
   };
 }
 
-export function toCreatePayload(values: ProductFormValues, schema: SpecField[]): Record<string, unknown> {
-  return { ...common(values, schema), sku: values.sku, current_price: values.price, tax_rate: values.taxRate };
+export function toCreatePayload(
+  values: ProductFormValues,
+  schema: SpecField[],
+): Record<string, unknown> {
+  return {
+    ...common(values, schema),
+    sku: values.sku,
+    current_price: values.price,
+    tax_rate: values.taxRate,
+  };
 }
 
 /**

@@ -58,7 +58,10 @@ export function ProductsList() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const query = useMemo(() => parseProductQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const query = useMemo(
+    () => parseProductQuery(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
 
   const categories = useAsync(() => listCategories(), []);
   const products = useAsync(() => listProducts(query), [query]);
@@ -95,7 +98,11 @@ export function ProductsList() {
       header: "Product",
       cell: (p) => (
         <div className="flex min-w-0 items-center gap-3">
-          <ProductImage url={p.image?.url} alt={p.image?.alt_text ?? p.name} className="size-10 shrink-0" />
+          <ProductImage
+            url={p.image?.url}
+            alt={p.image?.alt_text ?? p.name}
+            className="size-10 shrink-0"
+          />
           <div className="min-w-0">
             <Link
               href={`/app/products/${p.id}`}
@@ -111,7 +118,12 @@ export function ProductsList() {
         </div>
       ),
     },
-    { id: "category", header: "Category", className: "hidden md:table-cell", cell: (p) => p.category_name },
+    {
+      id: "category",
+      header: "Category",
+      className: "hidden md:table-cell",
+      cell: (p) => p.category_name,
+    },
     {
       id: "status",
       header: "Status",
@@ -134,9 +146,16 @@ export function ProductsList() {
     {
       id: "stock",
       header: "Availability",
-      cell: (p) => <StockBadge inStock={p.in_stock} available={p.available} isLow={p.is_low_stock} />,
+      cell: (p) => (
+        <StockBadge inStock={p.in_stock} available={p.available} isLow={p.is_low_stock} />
+      ),
     },
-    { id: "price", header: "Price (excl. tax)", align: "right", cell: (p) => formatMoney(p.current_price) },
+    {
+      id: "price",
+      header: "Price (excl. tax)",
+      align: "right",
+      cell: (p) => formatMoney(p.current_price),
+    },
   ];
 
   return (
@@ -187,7 +206,11 @@ export function ProductsList() {
             <Label htmlFor="in-stock" className="sr-only">
               Availability
             </Label>
-            <Select id="in-stock" value={query.inStock} onChange={(e) => update({ inStock: e.target.value as TriState })}>
+            <Select
+              id="in-stock"
+              value={query.inStock}
+              onChange={(e) => update({ inStock: e.target.value as TriState })}
+            >
               <option value="any">Any availability</option>
               <option value="yes">Available now</option>
               <option value="no">Out of stock</option>
@@ -197,7 +220,11 @@ export function ProductsList() {
             <Label htmlFor="sort" className="sr-only">
               Sort by
             </Label>
-            <Select id="sort" value={query.sort} onChange={(e) => update({ sort: e.target.value as ProductSort })}>
+            <Select
+              id="sort"
+              value={query.sort}
+              onChange={(e) => update({ sort: e.target.value as ProductSort })}
+            >
               {Object.entries(SORT_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -210,7 +237,11 @@ export function ProductsList() {
               <Label htmlFor="status" className="sr-only">
                 Status
               </Label>
-              <Select id="status" value={query.status} onChange={(e) => update({ status: e.target.value as ProductStatus })}>
+              <Select
+                id="status"
+                value={query.status}
+                onChange={(e) => update({ status: e.target.value as ProductStatus })}
+              >
                 {Object.entries(STATUS_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -278,7 +309,9 @@ export function ProductsList() {
           <SpecFilters
             schema={category.spec_schema}
             values={shown.specs}
-            onChange={(key, value) => setDraft({ ...draft, specs: { ...shown.specs, [key]: value } })}
+            onChange={(key, value) =>
+              setDraft({ ...draft, specs: { ...shown.specs, [key]: value } })
+            }
           />
         ) : null}
       </div>
@@ -294,7 +327,11 @@ export function ProductsList() {
         empty={
           <EmptyState
             title="No products match"
-            description={hasActiveProductFilters(query) ? "Try removing a filter." : "Products added to the catalogue appear here."}
+            description={
+              hasActiveProductFilters(query)
+                ? "Try removing a filter."
+                : "Products added to the catalogue appear here."
+            }
           />
         }
         footer={

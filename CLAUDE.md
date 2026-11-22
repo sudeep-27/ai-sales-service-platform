@@ -28,6 +28,7 @@ pnpm install                       # pnpm-lock.yaml is committed
 cp .env.example .env.local
 pnpm dev                           # http://localhost:3000
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build
+pnpm e2e                           # Playwright: own API (:8001, throwaway voltline_e2e DB) + web (:3001); stop `pnpm dev` first
 ```
 
 ## Architecture rules (non-negotiable)

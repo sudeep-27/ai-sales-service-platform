@@ -39,15 +39,23 @@ export function PriceDialog({ product, open, onOpenChange, onSaved }: PriceDialo
     if (found.price || found.tax) return;
     setSaving(true);
     try {
-      await updatePrice(product.id, { current_price: price.trim(), tax_rate: tax.trim(), version: product.version });
+      await updatePrice(product.id, {
+        current_price: price.trim(),
+        tax_rate: tax.trim(),
+        version: product.version,
+      });
       toast.success("Price updated", "Existing quotations keep the price they were sent with.");
       onOpenChange(false);
       onSaved();
     } catch (error) {
       if (error instanceof ApiError && error.code === "VERSION_CONFLICT") {
-        setErrors({ form: "Someone else changed this product. Close this dialog and reload the page." });
+        setErrors({
+          form: "Someone else changed this product. Close this dialog and reload the page.",
+        });
       } else {
-        setErrors({ form: error instanceof Error ? error.message : "The price could not be saved." });
+        setErrors({
+          form: error instanceof Error ? error.message : "The price could not be saved.",
+        });
       }
     } finally {
       setSaving(false);
@@ -73,10 +81,24 @@ export function PriceDialog({ product, open, onOpenChange, onSaved }: PriceDialo
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Price (₹, excl. tax)" required error={errors.price}>
-          {(control) => <Input {...control} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />}
+          {(control) => (
+            <Input
+              {...control}
+              inputMode="decimal"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+            />
+          )}
         </FormField>
         <FormField label="Tax rate (%)" required error={errors.tax}>
-          {(control) => <Input {...control} inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} />}
+          {(control) => (
+            <Input
+              {...control}
+              inputMode="decimal"
+              value={tax}
+              onChange={(e) => setTax(e.target.value)}
+            />
+          )}
         </FormField>
       </div>
       {errors.form ? (

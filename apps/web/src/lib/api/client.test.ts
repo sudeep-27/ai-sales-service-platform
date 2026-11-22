@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiRequest } from "./client";
+import { apiRequest, onSessionEnded } from "./client";
 import { ApiError } from "./errors";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -53,7 +53,12 @@ describe("apiRequest", () => {
     const error = await apiRequest("/api/v1/x").catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ status: 404, code: "NOT_FOUND", message: "Quotation not found", requestId: "abc" });
+    expect(error).toMatchObject({
+      status: 404,
+      code: "NOT_FOUND",
+      message: "Quotation not found",
+      requestId: "abc",
+    });
   });
 
   it("returns the body for explicitly allowed non-2xx statuses", async () => {
@@ -71,5 +76,25 @@ describe("apiRequest", () => {
       status: 0,
       code: "NETWORK_ERROR",
     });
+  });
+
+  it("announces an ended session on a 401 from the app, not from the auth endpoints", async () => {
+    const ended = vi.fn();
+    const stop = onSessionEnded(ended);
+    const unauthorized = () =>
+      jsonResponse(401, { title: "Unauthorized", status: 401, code: "NOT_AUTHENTICATED" });
+
+    fetchMock.mockResolvedValueOnce(unauthorized());
+    await expect(apiRequest("/api/v1/auth/me")).rejects.toMatchObject({ status: 401 });
+    expect(ended).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(unauthorized());
+    await expect(apiRequest("/api/v1/orders")).rejects.toMatchObject({ status: 401 });
+    expect(ended).toHaveBeenCalledTimes(1);
+
+    stop();
+    fetchMock.mockResolvedValueOnce(unauthorized());
+    await apiRequest("/api/v1/orders").catch(() => undefined);
+    expect(ended).toHaveBeenCalledTimes(1);
   });
 });

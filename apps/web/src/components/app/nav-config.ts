@@ -1,4 +1,6 @@
 import {
+  BookOpen,
+  Bot,
   CalendarClock,
   ChartColumn,
   Bell,
@@ -8,7 +10,6 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Package,
-  Settings,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -26,8 +27,6 @@ export interface NavItem {
   roles: readonly Role[];
   /** Optional permission the user must also hold (checked against the server's list). */
   permission?: Permission;
-  /** Roadmap phase in which the page ships; undefined = available now. */
-  plannedPhase?: number;
 }
 
 export interface NavSection {
@@ -40,43 +39,130 @@ const STAFF: readonly Role[] = ["admin", "sales_executive"];
 export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Overview",
-    items: [{ label: "Dashboard", href: "/app", icon: LayoutDashboard, roles: ["admin", "sales_executive", "technician", "customer"] }],
+    items: [
+      {
+        label: "Dashboard",
+        href: "/app",
+        icon: LayoutDashboard,
+        roles: ["admin", "sales_executive", "technician", "customer"],
+      },
+      {
+        label: "Assistant",
+        href: "/app/assistant",
+        icon: Bot,
+        roles: ["admin", "sales_executive", "technician", "customer"],
+        permission: "assistant:use",
+      },
+    ],
   },
   {
     label: "Sales",
     items: [
-      { label: "Recommendations", href: "/app/recommend", icon: Sparkles, roles: [...STAFF, "customer"], permission: "recommendation:run" },
+      {
+        label: "Recommendations",
+        href: "/app/recommend",
+        icon: Sparkles,
+        roles: [...STAFF, "customer"],
+        permission: "recommendation:run",
+      },
       { label: "Leads", href: "/app/leads", icon: Users, roles: STAFF },
-      { label: "Quotations", href: "/app/quotations", icon: FileText, roles: [...STAFF, "customer"], permission: "quotation:read" },
-      { label: "Orders", href: "/app/orders", icon: ShoppingCart, roles: [...STAFF, "customer"], permission: "order:read" },
+      {
+        label: "Quotations",
+        href: "/app/quotations",
+        icon: FileText,
+        roles: [...STAFF, "customer"],
+        permission: "quotation:read",
+      },
+      {
+        label: "Orders",
+        href: "/app/orders",
+        icon: ShoppingCart,
+        roles: [...STAFF, "customer"],
+        permission: "order:read",
+      },
     ],
   },
   {
     label: "Catalogue",
     items: [
       { label: "Products", href: "/app/products", icon: Package, roles: [...STAFF, "technician"] },
-      { label: "Categories", href: "/app/categories", icon: Tags, roles: ["admin"], permission: "catalog:manage" },
-      { label: "Inventory", href: "/app/inventory", icon: Boxes, roles: [...STAFF, "technician"], permission: "inventory:read" },
+      {
+        label: "Categories",
+        href: "/app/categories",
+        icon: Tags,
+        roles: ["admin"],
+        permission: "catalog:manage",
+      },
+      {
+        label: "Inventory",
+        href: "/app/inventory",
+        icon: Boxes,
+        roles: [...STAFF, "technician"],
+        permission: "inventory:read",
+      },
+      {
+        label: "Knowledge base",
+        href: "/app/knowledge",
+        icon: BookOpen,
+        roles: ["admin"],
+        permission: "knowledge:manage",
+      },
     ],
   },
   {
     label: "Service",
     items: [
-      { label: "Jobs", href: "/app/jobs", icon: Wrench, roles: [...STAFF, "technician"], permission: "appointment:read" },
-      { label: "Installed products", href: "/app/assets", icon: ShieldCheck, roles: [...STAFF, "customer"], permission: "asset:read" },
-      { label: "Service tickets", href: "/app/tickets", icon: ClipboardList, roles: ["admin", "sales_executive", "technician", "customer"], permission: "ticket:read" },
-      { label: "Maintenance", href: "/app/maintenance", icon: CalendarClock, roles: STAFF, permission: "appointment:write" },
+      {
+        label: "Jobs",
+        href: "/app/jobs",
+        icon: Wrench,
+        roles: [...STAFF, "technician"],
+        permission: "appointment:read",
+      },
+      {
+        label: "Installed products",
+        href: "/app/assets",
+        icon: ShieldCheck,
+        roles: [...STAFF, "customer"],
+        permission: "asset:read",
+      },
+      {
+        label: "Service tickets",
+        href: "/app/tickets",
+        icon: ClipboardList,
+        roles: ["admin", "sales_executive", "technician", "customer"],
+        permission: "ticket:read",
+      },
+      {
+        label: "Maintenance",
+        href: "/app/maintenance",
+        icon: CalendarClock,
+        roles: STAFF,
+        permission: "appointment:write",
+      },
     ],
   },
   {
     label: "Insights",
-    items: [{ label: "Reports", href: "/app/reports", icon: ChartColumn, roles: ["admin"], permission: "report:read" }],
+    items: [
+      {
+        label: "Reports",
+        href: "/app/reports",
+        icon: ChartColumn,
+        roles: ["admin"],
+        permission: "report:read",
+      },
+    ],
   },
   {
     label: "Account",
     items: [
-      { label: "Notifications", href: "/app/notifications", icon: Bell, roles: ["admin", "sales_executive", "technician", "customer"] },
-      { label: "Settings", href: "/app/settings", icon: Settings, roles: ["admin", "sales_executive", "technician", "customer"], plannedPhase: 1 },
+      {
+        label: "Notifications",
+        href: "/app/notifications",
+        icon: Bell,
+        roles: ["admin", "sales_executive", "technician", "customer"],
+      },
     ],
   },
 ];
@@ -91,5 +177,7 @@ export function navForUser(user: SessionUser): NavSection[] {
 }
 
 export function isActive(pathname: string, href: string): boolean {
-  return href === "/app" ? pathname === "/app" : pathname === href || pathname.startsWith(`${href}/`);
+  return href === "/app"
+    ? pathname === "/app"
+    : pathname === href || pathname.startsWith(`${href}/`);
 }

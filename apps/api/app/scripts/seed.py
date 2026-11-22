@@ -30,6 +30,7 @@ from app.identity.models import User
 from app.identity.passwords import PasswordService, password_problems
 from app.identity.permissions import RoleName
 from app.inventory.models import StockLevel, StockLocation, StockMovement
+from app.scripts.knowledge_ingest import ingest_knowledge
 from app.tenancy.numbering import next_document_number
 
 DEMO_USERS = [
@@ -94,6 +95,12 @@ CATEGORIES: list[dict[str, Any]] = [
                 "type": "boolean",
                 "filterable": True,
             },
+            {
+                "key": "outdoor_rated",
+                "label": "Outdoor (weatherproof) cameras",
+                "type": "boolean",
+                "filterable": True,
+            },
         ],
     },
     {
@@ -117,6 +124,12 @@ CATEGORIES: list[dict[str, Any]] = [
                 "filterable": True,
             },
             {"key": "max_tds_ppm", "label": "Max input TDS", "type": "number", "unit": "ppm"},
+            {
+                "key": "annual_maintenance_inr",
+                "label": "Yearly maintenance (filters and service)",
+                "type": "number",
+                "unit": "₹",
+            },
         ],
     },
     {
@@ -677,6 +690,25 @@ DEMO_LEADS: list[tuple[Any, ...]] = [
 ]
 
 
+#: Attributes added for the recommender in Prompt 6 (outdoor rating, yearly running cost).
+#: Applied on top of PRODUCTS; existing databases get them on the next seed (missing keys
+#: only, never overwriting an edited value).
+SPEC_ADDITIONS: dict[str, dict[str, Any]] = {
+    "CCTV-KIT-2": {"outdoor_rated": True},
+    "CCTV-KIT-4": {"outdoor_rated": True},
+    "CCTV-KIT-4-AUD": {"outdoor_rated": True},
+    "CCTV-KIT-8": {"outdoor_rated": True},
+    "CCTV-KIT-16": {"outdoor_rated": True},
+    "CCTV-DOME-2MP": {"outdoor_rated": False},
+    "RO-7L": {"annual_maintenance_inr": 2500},
+    "RO-UV-8L": {"annual_maintenance_inr": 3000},
+    "RO-UV-UF-10L": {"annual_maintenance_inr": 3500},
+    "UV-7L": {"annual_maintenance_inr": 1200},
+    "UF-6L": {"annual_maintenance_inr": 800},
+    "RO-UV-15L": {"annual_maintenance_inr": 6000},
+}
+
+
 async def seed() -> None:
     settings = get_settings()
     if settings.is_production:
@@ -686,7 +718,9 @@ async def seed() -> None:
     if problems:
         sys.exit(f"Set SEED_DEMO_PASSWORD to a strong password first: {' '.join(problems)}")
     await seed_database(settings, password)
+    report = await ingest_knowledge(settings)
     print("Seeded organisation, demo users, catalogue and demo leads.")
+    print(f"Knowledge documents: {report.as_text()}.")
     print("Demo accounts:", ", ".join(email for email, _, _ in DEMO_USERS))
 
 
@@ -796,6 +830,7 @@ async def _seed(
             specs,
             about,
         ) in PRODUCTS:
+            specs = {**specs, **SPEC_ADDITIONS.get(sku, {})}
             product = (
                 await session.execute(
                     select(Product).where(Product.organization_id == org.id, Product.sku == sku)

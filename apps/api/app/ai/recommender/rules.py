@@ -10,8 +10,8 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Final
 
-ENGINE_VERSION: Final = "rec-engine-1"
-RULESET_VERSION: Final = "rec-rules-2026.10"
+ENGINE_VERSION: Final = "rec-engine-2"
+RULESET_VERSION: Final = "rec-rules-2026.11"
 
 SUPPORTED_CATEGORIES: Final = ("solar", "cctv", "purifier")
 
@@ -25,7 +25,10 @@ BUDGET_FULL_MARKS_RATIO: Final = 0.80
 BUDGET_ZERO_RATIO: Final = 1.10
 #: Being bigger than needed costs half as much score as being smaller.
 OVERSIZE_PENALTY: Final = 0.5
-#: Availability scores: in stock / made to order / out of stock.
+#: Out-of-stock products are a hard exclusion by default (availability is not traded off
+#: against a high score); an organisation can switch this off to show them with a warning.
+EXCLUDE_OUT_OF_STOCK: Final = True
+#: Availability scores: in stock / made to order / out of stock (only when not excluded).
 AVAILABILITY_IN_STOCK: Final = 1.0
 AVAILABILITY_MADE_TO_ORDER: Final = 0.6
 AVAILABILITY_OUT_OF_STOCK: Final = 0.3
@@ -46,6 +49,9 @@ SOLAR_SQFT_PER_KW: Final = 100.0
 #: not cover the bill; much bigger ones mostly cost more.
 SOLAR_MIN_SIZE_RATIO: Final = 0.85
 SOLAR_MAX_SIZE_RATIO: Final = 1.50
+#: When the roof or the sanctioned load caps the size, a system that fits is better than
+#: none, so smaller kits are accepted down to 70% of the cap (found by evaluation, ADR-036).
+SOLAR_MIN_SIZE_RATIO_LIMITED: Final = 0.70
 SOLAR_WARRANTY_FULL_MARKS_MONTHS: Final = 60
 SOLAR_PANEL_TECHNOLOGY: Final[dict[str, float]] = {
     "topcon": 1.0,
@@ -57,6 +63,20 @@ SOLAR_PANEL_TECHNOLOGY: Final[dict[str, float]] = {
     "poly": 0.6,
 }
 SOLAR_UNKNOWN_TECHNOLOGY: Final = 0.5
+#: Share of the roof that stays usable with shade (a site survey measures the real figure).
+SOLAR_SHADE_USABLE: Final[dict[str, float]] = {
+    "none": 1.0,
+    "partial": 0.8,
+    "heavy": 0.5,
+    "unsure": 1.0,
+}
+SOLAR_ROOF_TYPES: Final[dict[str, str]] = {
+    "rcc_flat": "flat concrete (RCC) roof",
+    "sloped_tile": "sloped tiled roof",
+    "metal_sheet": "metal-sheet roof",
+    "ground": "ground-mounted",
+    "unsure": "roof type not given",
+}
 SOLAR_WEIGHTS: Final[dict[str, float]] = {
     "capacity": 0.35,
     "budget": 0.25,
@@ -109,6 +129,9 @@ PURIFIER_LITRES_PER_PERSON: Final = 3.0
 PURIFIER_MIN_STORAGE_LITRES: Final = 5.0
 #: Below this many hours of electricity a day, electric purifiers get a warning.
 PURIFIER_MIN_POWER_HOURS: Final = 6.0
+#: With less power than that, electric purifiers lose this much technology fit (they will
+#: often have no water), so a gravity purifier can win; the order among electric ones stays.
+PURIFIER_LOW_POWER_PENALTY: Final = 0.4
 PURIFIER_RO_TECHNOLOGIES: Final = frozenset({"RO", "RO+UV", "RO+UV+UF"})
 PURIFIER_NON_ELECTRIC: Final = frozenset({"UF"})
 #: How well each technology suits each kind of water (1 = ideal).
@@ -119,14 +142,68 @@ PURIFIER_TECHNOLOGY_FIT: Final[dict[str, dict[str, float]]] = {
     "low_other": {"UV": 0.9, "RO+UV+UF": 0.85, "RO+UV": 0.85, "RO": 0.7},
 }
 PURIFIER_WARRANTY_FULL_MARKS_MONTHS: Final = 24
-#: AI_DESIGN lists "running cost" too; the catalogue has no filter-cost data yet, so that
-#: weight is shared out over technology fit and availability (see ADR-032).
+#: Running cost uses the product's `annual_maintenance_inr` (filters, service visit); a
+#: product without it gets a neutral 0.5 and says so.
 PURIFIER_WEIGHTS: Final[dict[str, float]] = {
-    "technology": 0.40,
+    "technology": 0.35,
     "capacity": 0.20,
     "budget": 0.20,
+    "maintenance": 0.10,
     "warranty": 0.10,
-    "availability": 0.10,
+    "availability": 0.05,
+}
+
+#: Display names of the factors, per category (for settings and comparison views).
+FACTOR_LABELS: Final[dict[str, dict[str, str]]] = {
+    "solar": {
+        "capacity": "Size fit",
+        "budget": "Budget fit / value for money",
+        "technology": "Panel technology",
+        "warranty": "Warranty",
+        "brand": "Brand preference",
+        "availability": "Availability",
+    },
+    "cctv": {
+        "coverage": "Coverage fit",
+        "features": "Feature match",
+        "budget": "Budget fit / value for money",
+        "resolution": "Picture quality",
+        "warranty": "Warranty",
+        "availability": "Availability",
+    },
+    "purifier": {
+        "technology": "Technology fit",
+        "capacity": "Tank size",
+        "budget": "Budget fit / value for money",
+        "maintenance": "Yearly running cost",
+        "warranty": "Warranty",
+        "availability": "Availability",
+    },
+}
+
+#: Product attributes shown side by side in the comparison view: (key, label, unit).
+COMPARE_ATTRIBUTES: Final[dict[str, tuple[tuple[str, str, str | None], ...]]] = {
+    "solar": (
+        ("capacity_kw", "Capacity", "kW"),
+        ("system_type", "System type", None),
+        ("phase", "Phase", None),
+        ("panel_technology", "Panel technology", None),
+    ),
+    "cctv": (
+        ("channels", "Camera channels", None),
+        ("resolution_mp", "Resolution", "MP"),
+        ("night_vision", "Night vision", None),
+        ("audio", "Audio", None),
+        ("remote_viewing", "Phone viewing", None),
+        ("outdoor_rated", "Outdoor rated", None),
+        ("storage_tb", "Storage", "TB"),
+    ),
+    "purifier": (
+        ("technology", "Technology", None),
+        ("storage_litres", "Tank", "L"),
+        ("max_tds_ppm", "Max input TDS", "ppm"),
+        ("annual_maintenance_inr", "Yearly maintenance", "₹"),
+    ),
 }
 
 WEIGHTS: Final[dict[str, dict[str, float]]] = {

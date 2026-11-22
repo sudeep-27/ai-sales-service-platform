@@ -21,6 +21,8 @@ class NotificationRead(OutputModel):
 class NotificationList(OutputModel):
     items: list[NotificationRead]
     unread_count: int
+    #: notifications matching the filter (all, or unread only), for paging
+    total: int
 
 
 class MarkAllReadResult(OutputModel):

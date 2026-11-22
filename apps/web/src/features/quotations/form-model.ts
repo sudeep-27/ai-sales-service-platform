@@ -63,16 +63,21 @@ export function discountError(value: string): string | undefined {
 }
 
 /** `today` is the IST calendar day as YYYY-MM-DD. */
-export function validateQuotationForm(values: QuotationFormValues, today: string): QuotationFormErrors {
+export function validateQuotationForm(
+  values: QuotationFormValues,
+  today: string,
+): QuotationFormErrors {
   const errors: QuotationFormErrors = { lineErrors: {} };
   if (!values.customerId) errors.customer = "Choose the customer this quotation is for.";
   if (values.validUntil) {
     if (!DATE.test(values.validUntil)) errors.validUntil = "Enter a valid date.";
-    else if (values.validUntil < today) errors.validUntil = "The validity date cannot be in the past.";
+    else if (values.validUntil < today)
+      errors.validUntil = "The validity date cannot be in the past.";
   }
   if (values.notes.length > MAX_NOTES) errors.notes = `Keep notes under ${MAX_NOTES} characters.`;
   if (values.lines.length === 0) errors.lines = "Add at least one product.";
-  else if (values.lines.length > MAX_LINES) errors.lines = `A quotation can have at most ${MAX_LINES} lines.`;
+  else if (values.lines.length > MAX_LINES)
+    errors.lines = `A quotation can have at most ${MAX_LINES} lines.`;
   for (const line of values.lines) {
     const lineErrors: LineErrors = {};
     const q = quantityError(line.quantity);
@@ -102,7 +107,9 @@ export function toLineInputs(lines: readonly LineDraft[]): LineInput[] {
 /** Lines ready for a server preview, or null while any line is incomplete or invalid. */
 export function previewableLines(lines: readonly LineDraft[]): LineInput[] | null {
   if (lines.length === 0 || lines.length > MAX_LINES) return null;
-  const valid = lines.every((line) => !quantityError(line.quantity) && !discountError(line.discountPercent));
+  const valid = lines.every(
+    (line) => !quantityError(line.quantity) && !discountError(line.discountPercent),
+  );
   return valid ? toLineInputs(lines) : null;
 }
 
@@ -121,7 +128,8 @@ export function linesFromItems(items: readonly QuotationItem[]): LineDraft[] {
     sku: item.sku_snapshot,
     name: item.description_snapshot,
     quantity: trimDecimal(item.quantity),
-    discountPercent: trimDecimal(item.discount_percent) === "0" ? "" : trimDecimal(item.discount_percent),
+    discountPercent:
+      trimDecimal(item.discount_percent) === "0" ? "" : trimDecimal(item.discount_percent),
   }));
 }
 
@@ -134,11 +142,20 @@ export function addProduct(
   const existing = lines.find((line) => line.productId === product.id);
   if (existing && /^\d+$/.test(existing.quantity.trim())) {
     return lines.map((line) =>
-      line.key === existing.key ? { ...line, quantity: String(Number.parseInt(line.quantity, 10) + 1) } : line,
+      line.key === existing.key
+        ? { ...line, quantity: String(Number.parseInt(line.quantity, 10) + 1) }
+        : line,
     );
   }
   return [
     ...lines,
-    { key: makeKey(), productId: product.id, sku: product.sku, name: product.name, quantity: "1", discountPercent: "" },
+    {
+      key: makeKey(),
+      productId: product.id,
+      sku: product.sku,
+      name: product.name,
+      quantity: "1",
+      discountPercent: "",
+    },
   ];
 }

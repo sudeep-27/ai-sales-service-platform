@@ -240,4 +240,6 @@ export interface AppNotification {
 export interface NotificationList {
   items: AppNotification[];
   unread_count: number;
+  /** Notifications matching the filter (all, or unread only). */
+  total: number;
 }

@@ -28,7 +28,9 @@ export async function SystemStatusCard() {
           <CardTitle>System status</CardTitle>
           <StatusBadge status={result.ok ? result.data.status : "error"} />
         </div>
-        <CardDescription>Live check of the API and database behind this deployment.</CardDescription>
+        <CardDescription>
+          Live check of the API and database behind this deployment.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {result.ok ? (

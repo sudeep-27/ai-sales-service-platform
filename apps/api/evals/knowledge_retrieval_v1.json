@@ -1,0 +1,361 @@
+{
+ "version": "knowledge-retrieval-v1",
+ "note": "Synthetic questions written by the developer for the shipped sample documents. Several are paraphrased on purpose (words that do not appear in the documents) to show where lexical search fails. Results are a regression check, not a claim about real customers' questions.",
+ "cases": [
+  {
+   "id": "w1",
+   "role": "customer",
+   "question": "How do I claim the warranty?",
+   "expected": [
+    "warranty-policy#How to make a warranty claim"
+   ]
+  },
+  {
+   "id": "w2",
+   "role": "customer",
+   "question": "Is physical damage covered by the warranty?",
+   "expected": [
+    "warranty-policy#What the warranty does not cover"
+   ]
+  },
+  {
+   "id": "w3",
+   "role": "customer",
+   "question": "When does my warranty start?",
+   "expected": [
+    "warranty-policy#How long the warranty lasts"
+   ]
+  },
+  {
+   "id": "w4",
+   "role": "customer",
+   "question": "Are purifier filters covered under warranty?",
+   "expected": [
+    "warranty-policy#What the warranty does not cover",
+    "purifier-care-and-troubleshooting#Filter and membrane changes"
+   ]
+  },
+  {
+   "id": "w5",
+   "role": "customer",
+   "question": "What happens if I repair the inverter myself, do I lose the guarantee?",
+   "expected": [
+    "warranty-policy#Keeping your warranty valid",
+    "electrical-safety#Work you must never do yourself",
+    "warranty-policy#What the warranty does not cover"
+   ]
+  },
+  {
+   "id": "i1",
+   "role": "customer",
+   "question": "What are the steps from enquiry to installation?",
+   "expected": [
+    "installation-policy#The steps from enquiry to handover"
+   ]
+  },
+  {
+   "id": "i2",
+   "role": "customer",
+   "question": "What do I need to arrange before the installation day?",
+   "expected": [
+    "installation-policy#What we need from you"
+   ]
+  },
+  {
+   "id": "i3",
+   "role": "customer",
+   "question": "Is the installation charge included in the price?",
+   "expected": [
+    "installation-policy#Installation charges"
+   ]
+  },
+  {
+   "id": "i4",
+   "role": "customer",
+   "question": "Can I change my installation date?",
+   "expected": [
+    "installation-policy#Changes and cancellation"
+   ]
+  },
+  {
+   "id": "i5",
+   "role": "customer",
+   "question": "Do you help with net metering approval?",
+   "expected": [
+    "installation-policy#What we need from you"
+   ]
+  },
+  {
+   "id": "s1",
+   "role": "customer",
+   "question": "There is smoke and a burning smell from the inverter",
+   "expected": [
+    "electrical-safety#If you see sparks, smoke or a burning smell"
+   ]
+  },
+  {
+   "id": "s2",
+   "role": "customer",
+   "question": "Which jobs should I never do myself?",
+   "expected": [
+    "electrical-safety#Work you must never do yourself"
+   ]
+  },
+  {
+   "id": "t1",
+   "role": "customer",
+   "question": "How do I raise a service ticket?",
+   "expected": [
+    "service-ticket-policy#Raising a ticket"
+   ]
+  },
+  {
+   "id": "t2",
+   "role": "customer",
+   "question": "How is the priority of my ticket decided?",
+   "expected": [
+    "service-ticket-policy#How priority is decided"
+   ]
+  },
+  {
+   "id": "t3",
+   "role": "customer",
+   "question": "Will I be charged for a technician visit?",
+   "expected": [
+    "service-ticket-policy#Visits and charges"
+   ]
+  },
+  {
+   "id": "p1",
+   "role": "customer",
+   "question": "How should I clean my solar panels?",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#Cleaning the panels"
+   ]
+  },
+  {
+   "id": "p2",
+   "role": "customer",
+   "question": "My solar generation is lower than usual",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#Generation is lower than usual"
+   ]
+  },
+  {
+   "id": "p3",
+   "role": "customer",
+   "question": "The inverter shows an error code",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#The inverter shows an error or has stopped"
+   ]
+  },
+  {
+   "id": "p4",
+   "role": "customer",
+   "question": "Inverter switched off during a power cut",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#The inverter shows an error or has stopped"
+   ]
+  },
+  {
+   "id": "p5",
+   "role": "customer",
+   "question": "I am getting fewer units from my rooftop system this month",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#Generation is lower than usual"
+   ]
+  },
+  {
+   "id": "c1",
+   "role": "customer",
+   "question": "One camera is offline",
+   "category": "cctv",
+   "expected": [
+    "cctv-care-and-troubleshooting#A camera shows no video or is offline"
+   ]
+  },
+  {
+   "id": "c2",
+   "role": "customer",
+   "question": "Old recordings are missing from the DVR",
+   "category": "cctv",
+   "expected": [
+    "cctv-care-and-troubleshooting#Recordings are missing"
+   ]
+  },
+  {
+   "id": "c3",
+   "role": "customer",
+   "question": "The night picture is white and washed out",
+   "category": "cctv",
+   "expected": [
+    "cctv-care-and-troubleshooting#Night vision or picture problems"
+   ]
+  },
+  {
+   "id": "c4",
+   "role": "customer",
+   "question": "I can't see my cameras on my phone app",
+   "category": "cctv",
+   "expected": [
+    "cctv-care-and-troubleshooting#A camera shows no video or is offline"
+   ]
+  },
+  {
+   "id": "r1",
+   "role": "customer",
+   "question": "Water is leaking from my RO purifier",
+   "category": "purifier",
+   "expected": [
+    "purifier-care-and-troubleshooting#Water is leaking"
+   ]
+  },
+  {
+   "id": "r2",
+   "role": "customer",
+   "question": "The water tastes salty",
+   "category": "purifier",
+   "expected": [
+    "purifier-care-and-troubleshooting#The water tastes or smells different"
+   ]
+  },
+  {
+   "id": "r3",
+   "role": "customer",
+   "question": "When should the filter be changed?",
+   "category": "purifier",
+   "expected": [
+    "purifier-care-and-troubleshooting#Filter and membrane changes"
+   ]
+  },
+  {
+   "id": "r4",
+   "role": "customer",
+   "question": "Very slow flow of water from the purifier",
+   "category": "purifier",
+   "expected": [
+    "purifier-care-and-troubleshooting#Low flow or no water"
+   ]
+  },
+  {
+   "id": "x1",
+   "role": "technician",
+   "question": "String voltage check and DC isolation procedure",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#Checks for technicians"
+   ]
+  },
+  {
+   "id": "x2",
+   "role": "technician",
+   "question": "Check PoE power budget and cable continuity",
+   "category": "cctv",
+   "expected": [
+    "cctv-care-and-troubleshooting#Checks for technicians"
+   ]
+  },
+  {
+   "id": "x3",
+   "role": "technician",
+   "question": "Measure TDS and pump pressure",
+   "category": "purifier",
+   "expected": [
+    "purifier-care-and-troubleshooting#Checks for technicians"
+   ]
+  },
+  {
+   "id": "g1",
+   "role": "sales_executive",
+   "question": "Can I promise a discount before approval?",
+   "expected": [
+    "sales-team-guide#Discounts"
+   ]
+  },
+  {
+   "id": "g2",
+   "role": "sales_executive",
+   "question": "When should I book a site survey?",
+   "expected": [
+    "sales-team-guide#Site surveys"
+   ]
+  },
+  {
+   "id": "h1",
+   "role": "customer",
+   "question": "Can I get my money back if I cancel?",
+   "expected": [
+    "installation-policy#Changes and cancellation"
+   ]
+  },
+  {
+   "id": "h2",
+   "role": "customer",
+   "question": "Is it fine to hose down the panels with a pressure washer?",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#Cleaning the panels"
+   ]
+  },
+  {
+   "id": "h3",
+   "role": "customer",
+   "question": "My kids touched the wires on the roof, is that dangerous?",
+   "expected": [
+    "electrical-safety#Work you must never do yourself",
+    "solar-care-and-troubleshooting#Warning signs that need a technician at once"
+   ]
+  },
+  {
+   "id": "h4",
+   "role": "customer",
+   "question": "The machine that cleans our drinking water has gone quiet and gives nothing",
+   "expected": [
+    "purifier-care-and-troubleshooting#Low flow or no water"
+   ]
+  },
+  {
+   "id": "h5",
+   "role": "customer",
+   "question": "Electricity bill is still high after going solar",
+   "category": "solar",
+   "expected": [
+    "solar-care-and-troubleshooting#Generation is lower than usual"
+   ]
+  },
+  {
+   "id": "l1",
+   "role": "customer",
+   "question": "String voltage check and DC isolation procedure",
+   "expected": [],
+   "forbidden_audiences": [
+    "technician",
+    "staff"
+   ]
+  },
+  {
+   "id": "l2",
+   "role": "customer",
+   "question": "Can I promise a discount before approval?",
+   "expected": [],
+   "forbidden_audiences": [
+    "technician",
+    "staff"
+   ]
+  },
+  {
+   "id": "l3",
+   "role": "sales_executive",
+   "question": "Measure TDS and pump pressure",
+   "expected": [],
+   "forbidden_audiences": [
+    "technician"
+   ]
+  }
+ ]
+}
