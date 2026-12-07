@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 import uuid
 from collections.abc import Mapping, Sequence
@@ -20,6 +21,8 @@ from app.ai.llm.client import (
     ToolSpec,
     ToolUse,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -145,6 +148,11 @@ class GeminiClient:
                 except httpx.HTTPError as exc:
                     last_error = type(exc).__name__
 
+                    logger.warning(
+                        "Gemini connection error: %s",
+                        last_error,
+                    )
+
                 else:
                     if response.status_code == 200:
                         try:
@@ -158,6 +166,41 @@ class GeminiClient:
                         return payload
 
                     last_error = f"HTTP {response.status_code}"
+
+                    # Temporary production diagnostic logging.
+                    # Never log request bodies, headers or API keys.
+                    try:
+                        error_payload = response.json()
+
+                        if isinstance(error_payload, dict):
+                            error = error_payload.get("error", {})
+
+                            if isinstance(error, dict):
+                                details = str(error.get("message", "No error message"))
+                                error_status = str(error.get("status", "UNKNOWN"))
+                            else:
+                                details = "Unexpected error format"
+                                error_status = "UNKNOWN"
+                        else:
+                            details = "Unexpected response format"
+                            error_status = "UNKNOWN"
+
+                        if self.api_key:
+                            details = details.replace(self.api_key, "[REDACTED]")
+                            error_status = error_status.replace(self.api_key, "[REDACTED]")
+
+                        logger.warning(
+                            "Gemini API error: HTTP %s | Status: %s | Message: %s",
+                            response.status_code,
+                            error_status[:100],
+                            details[:1000],
+                        )
+
+                    except (ValueError, TypeError, AttributeError):
+                        logger.warning(
+                            "Gemini API error: HTTP %s | Unable to parse error response",
+                            response.status_code,
+                        )
 
                     if response.status_code < 500 and response.status_code != 429:
                         break
