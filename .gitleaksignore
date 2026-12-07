@@ -1,0 +1,2 @@
+# False positive: intentionally incorrect password in authentication integration test.
+68bc829bf6c91288556665d74eb199f081a848d7:apps/api/tests/integration/test_auth.py:generic-api-key:243
