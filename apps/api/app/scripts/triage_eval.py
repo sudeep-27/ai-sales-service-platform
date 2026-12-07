@@ -29,7 +29,9 @@ async def _llm_suggestions(examples: list[Example]) -> dict[str, Suggestion]:
     settings = get_settings()
     client = build_client(settings)
     if client is None:
-        sys.exit("No AI provider configured (set LLM_PROVIDER and ANTHROPIC_API_KEY).")
+        sys.exit(
+            "No AI provider configured (set LLM_PROVIDER and GEMINI_API_KEY or ANTHROPIC_API_KEY)."
+        )
     out: dict[str, Suggestion] = {}
     for example in examples:
         try:

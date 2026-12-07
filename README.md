@@ -16,7 +16,7 @@ Built as a portfolio project with production habits: server-side authorisation o
 | **Payments** | Recorded payments with references (never card details), voids with reasons, balances always derived by the server |
 | **Installation & maintenance** | Visit booking with no double-booked technicians (enforced in the database), checklists, serial numbers, warranties, maintenance plans |
 | **Service tickets** | Warranty check, SLA deadlines by priority, timelines with internal notes, parts from stock, customer confirmation |
-| **AI triage** | Safety rule first (hazard words raise P1); optional Claude classifier with redaction, a strict schema, timeouts, budget and logging; keyword fallback; staff decide; every suggested priority explains itself |
+| **AI triage** | Safety rule first (hazard words raise P1); optional Google Gemini or Anthropic Claude classifier with redaction, a strict schema, timeouts, budget and logging; keyword fallback; staff decide; every suggested priority explains itself |
 | **AI assistant** | Chat for customers and staff with an allow-list of tools (catalogue, recommendation, approved documents, price preview, own tickets, draft enquiry). Prices and product cards come from the database; answers with unverifiable prices, discounts or dates are withheld; hazards get a fixed safety reply; enquiries need the customer's Confirm. Without an AI key it runs in a clearly labelled search mode |
 | **Knowledge & service guidance** | Approved documents searched with PostgreSQL full-text search and audiences (customer, staff, technician-only checks); troubleshooting per ticket; a technician brief built from the records |
 | **Reports** | Booked vs collected per month, funnel and conversion by source, SLA met/missed, technician workload, recommendation use; no forecast until there is enough history |
@@ -52,7 +52,36 @@ Sign in as `admin@voltline.test`, `sales@voltline.test`, `tech@voltline.test` or
 
 **Checks:** `uv run ruff check . && uv run mypy && uv run pytest` (API, needs `TEST_DATABASE_URL`) · `pnpm lint && pnpm typecheck && pnpm test` (web). **Evaluations:** `uv run python -m app.scripts.recommender_eval` · `assistant_eval` (offline) · `knowledge_eval` (needs the database).
 
-**AI (optional):** set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `apps/api/.env` (never in the web app) and raise `LLM_MONTHLY_TOKEN_BUDGET`; without them triage uses keyword rules and the assistant runs in search mode. Tests never call a paid API.
+### AI configuration (optional)
+
+Voltline supports Google Gemini and Anthropic Claude through a provider-independent LLM interface.
+
+To enable Google Gemini, configure the following in `apps/api/.env`:
+
+```env
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your_api_key
+LLM_MODEL=gemini-3.5-flash-lite
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com
+ASSISTANT_AI_ENABLED=true
+LLM_TIMEOUT_SECONDS=30
+LLM_MONTHLY_TOKEN_BUDGET=200000
+```
+
+The AI integration supports:
+
+- Context-aware sales and product assistance.
+- Database-grounded product information.
+- Multi-turn conversations and structured function calling.
+- Retrieval of approved knowledge documents.
+- AI-assisted service ticket classification.
+- Safety checks, token budgets, usage logging and fallback mechanisms.
+
+Anthropic Claude remains supported as an alternative provider.
+
+API keys must be stored exclusively in the backend environment or the hosting platform's secret store. Never expose them in the frontend or commit them to Git.
+
+Without a configured AI provider, ticket triage uses rule-based classification and the assistant operates in search mode. Automated regression tests use mocked AI responses.
 
 ## Repository layout
 
@@ -79,5 +108,5 @@ docs/         Product, architecture, database, API, AI, security, decisions (ADR
 - Demo data is synthetic and the business is fictional.
 - Recommendations are rule-based scoring, not machine learning.
 - Triage quality has been measured only on a small synthetic set written by the developer; the AI path has not been evaluated with real tickets.
-- The assistant's guards and the document search are measured on synthetic sets (results and known misses in AI_DESIGN §B); the AI model itself has not been evaluated with a real key. The knowledge documents are sample wording, not a real business's policies.
+- The assistant's guards and document search are measured on synthetic datasets. Google Gemini has been verified through live API calls, structured function calling, multi-turn conversations and database-backed assistant smoke tests. Comprehensive real-world accuracy and production-scale performance evaluations remain pending. The knowledge documents are sample wording, not verified business policies.
 - Passing tests is not a security certification; known residual risks are listed in [`docs/SECURITY.md`](docs/SECURITY.md).

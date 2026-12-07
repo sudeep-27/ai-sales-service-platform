@@ -115,8 +115,9 @@ class Settings(BaseSettings):
     frontend_base_url: str = "http://localhost:3000"
 
     # --- AI (optional; without a provider, AI features use their rule-based fallbacks)
-    llm_provider: Literal["none", "anthropic"] = "none"
+    llm_provider: Literal["none", "anthropic", "gemini"] = "none"
     anthropic_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
     llm_model: str = Field(
         default="claude-haiku-5-5",
         description="Must support forcing a tool call (Haiku does; see ADR-033).",
@@ -125,6 +126,10 @@ class Settings(BaseSettings):
         default="https://api.anthropic.com",
         description="Messages API host. Changed only by the end-to-end tests, which point it "
         "at an address that never answers to prove AI failure does not block workflows.",
+    )
+    gemini_base_url: str = Field(
+        default="https://generativelanguage.googleapis.com",
+        description="Google Gemini API host.",
     )
     llm_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     #: Tokens per organisation per calendar month across AI features; beyond it, fallbacks.
@@ -181,8 +186,12 @@ class Settings(BaseSettings):
                 raise ValueError("Rate limiting cannot be disabled in production")
             if not self.anthropic_base_url.startswith("https://"):
                 raise ValueError("ANTHROPIC_BASE_URL must use https:// in production")
+            if not self.gemini_base_url.startswith("https://"):
+                raise ValueError("GEMINI_BASE_URL must use https:// in production")
         if self.llm_provider == "anthropic" and not self.has_llm_key:
             raise ValueError("LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY")
+        if self.llm_provider == "gemini" and not self.has_llm_key:
+            raise ValueError("LLM_PROVIDER=gemini needs GEMINI_API_KEY")
         return self
 
     @property
@@ -202,7 +211,8 @@ class Settings(BaseSettings):
 
     @property
     def has_llm_key(self) -> bool:
-        return bool(self.anthropic_api_key and self.anthropic_api_key.get_secret_value().strip())
+        key = self.gemini_api_key if self.llm_provider == "gemini" else self.anthropic_api_key
+        return bool(key and key.get_secret_value().strip())
 
     @property
     def migrations_url(self) -> str:
