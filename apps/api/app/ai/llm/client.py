@@ -336,6 +336,7 @@ class AnthropicClient:
 
 def build_client(settings: Settings) -> LLMClient | None:
     """The configured provider, or None (rule-based fallbacks only)."""
+
     if settings.llm_provider == "anthropic" and settings.anthropic_api_key is not None:
         key = settings.anthropic_api_key.get_secret_value().strip()
         if key:
@@ -344,4 +345,17 @@ def build_client(settings: Settings) -> LLMClient | None:
                 model=settings.llm_model,
                 url=messages_url(settings.anthropic_base_url),
             )
+
+    if settings.llm_provider == "gemini" and settings.gemini_api_key is not None:
+        from app.ai.llm.gemini import GeminiClient
+
+        key = settings.gemini_api_key.get_secret_value().strip()
+
+        if key:
+            return GeminiClient(
+                api_key=key,
+                model=settings.llm_model,
+                base_url=settings.gemini_base_url,
+            )
+
     return None

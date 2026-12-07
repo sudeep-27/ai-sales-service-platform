@@ -28,6 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 
 RULES: dict[str, re.Pattern[str]] = {
     "anthropic-api-key": re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"),
+    "google-api-key": re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
     "openai-api-key": re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9]{32,}"),
     "aws-access-key": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     "github-token": re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b|github_pat_\w{40,}"),

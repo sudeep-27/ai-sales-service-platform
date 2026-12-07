@@ -87,7 +87,14 @@ def server_environment(url: str, password: str) -> dict[str, str]:
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in {"DATABASE_URL_MIGRATIONS", "ANTHROPIC_API_KEY", "LLM_PROVIDER"}
+        if key.upper()
+        not in {
+            "DATABASE_URL_MIGRATIONS",
+            "ANTHROPIC_API_KEY",
+            "GEMINI_API_KEY",
+            "GEMINI_BASE_URL",
+            "LLM_PROVIDER",
+        }
     }
     env.update(
         {

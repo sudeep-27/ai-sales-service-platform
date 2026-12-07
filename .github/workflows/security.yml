@@ -20,7 +20,8 @@ jobs:
       - name: Scan history for secrets
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 \
-            detect --source /repo --redact --verbose
+            detect --source /repo --redact --verbose \
+            --gitleaks-ignore-path /repo/.gitleaksignore
 
   secret-scan:
     # The same check developers run before pushing (standard library only, no install).
