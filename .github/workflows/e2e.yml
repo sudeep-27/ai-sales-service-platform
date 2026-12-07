@@ -44,7 +44,7 @@ jobs:
       - name: API dependencies (locked)
         working-directory: apps/api
         run: uv sync --locked
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: apps/web/package.json
       - uses: actions/setup-node@v4
